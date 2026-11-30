@@ -2,9 +2,10 @@
 are in the pool for ``protovalidate`` and for integrators building messages by
 name. A new proto file in a sync means a new import here.
 
-timeout.proto is the exception: it is not generated here (see buf.gen.yaml). The
-copy in t0-provider-sdk's api/ is the only one, and the stubs import it by its
-short name, as they import buf.validate.
+timeout.proto is the exception: it has no stub here. The copy in
+t0-provider-sdk's api/ is the only one, and the stubs import it by its short name,
+as they import buf.validate. generate-clients.yaml deletes the stub that
+buf generate writes.
 """
 
 from tzero.v1.common import timeout_pb2 as _timeout_pb2
