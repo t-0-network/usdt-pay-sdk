@@ -22,9 +22,7 @@ message Decimal {
 }
 
 /**
- * On-chain network a USDt transfer moves over. Live: ETH, BSC, Polygon,
- * Arbitrum and Plasma. TRON carries a value but is not accepted until it goes
- * live in a later phase.
+ * On-chain network a USDt transfer moves over.
  */
 enum Blockchain {
   BLOCKCHAIN_UNSPECIFIED = 0;
@@ -40,7 +38,7 @@ enum Blockchain {
 
 /**
  * One on-chain USDt transfer made by the customer. The only payment-method
- * variant in the MVP.
+ * variant.
  */
 message UsdtOnChainPayment {
   /** Chain the customer's USDt transfer moved over. */
@@ -83,7 +81,8 @@ enum PaymentFailureReason {
 
 /**
  * One on-chain USDt settlement transfer, as reported by the Issuer on
- * SettlementSent and relayed to the Acquirer on SettlementCompleted.
+ * SettlementSent and relayed to the Acquirer on SettlementCompleted or to the
+ * LP on UsdtSettlementCompleted.
  */
 message OnChainSettlementDetails {
   /** Hash of the settlement transaction. */

@@ -12,6 +12,7 @@ package acquirer
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	_ "github.com/t-0-network/usdt-pay-sdk/go/sdk/gen/tzero/v1/common"
 	pay "github.com/t-0-network/usdt-pay-sdk/go/sdk/gen/tzero/v1/pay"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -32,7 +33,7 @@ type GetPaymentQuoteResponse_Failure_Reason int32
 
 const (
 	GetPaymentQuoteResponse_Failure_REASON_UNSPECIFIED GetPaymentQuoteResponse_Failure_Reason = 0
-	// No standing quote available for this currency right now.
+	// No standing quote for this currency right now; wait, then retry.
 	GetPaymentQuoteResponse_Failure_REASON_QUOTE_UNAVAILABLE GetPaymentQuoteResponse_Failure_Reason = 10
 )
 
@@ -79,17 +80,18 @@ type CreatePaymentIntentResponse_Failure_Reason int32
 
 const (
 	CreatePaymentIntentResponse_Failure_REASON_UNSPECIFIED CreatePaymentIntentResponse_Failure_Reason = 0
-	// The Issuer could not be reached, or returned no usable instructions.
+	// The Issuer could not be reached, or returned no usable instructions; wait a few seconds, then retry.
 	CreatePaymentIntentResponse_Failure_REASON_ISSUER_UNAVAILABLE CreatePaymentIntentResponse_Failure_Reason = 10
-	// The Issuer has no free one-time deposit addresses.
+	// The Issuer has no free one-time deposit addresses; wait a few seconds, then retry.
 	CreatePaymentIntentResponse_Failure_REASON_ADDRESS_POOL_EMPTY CreatePaymentIntentResponse_Failure_Reason = 20
-	// The amount falls outside the acceptable range.
+	// The amount falls outside the acceptable range; final for this amount, and a different amount is a new payment.
 	CreatePaymentIntentResponse_Failure_REASON_AMOUNT_OUT_OF_RANGE CreatePaymentIntentResponse_Failure_Reason = 40
-	// The referenced quote no longer stands.
+	// The referenced quote no longer stands; retry with a fresh quote_id or with quote_id omitted, at a price that can differ.
 	CreatePaymentIntentResponse_Failure_REASON_QUOTE_EXPIRED CreatePaymentIntentResponse_Failure_Reason = 50
-	// The quote's remaining validity is too short to guarantee execution before it expires.
+	// The quote's remaining validity is too short to guarantee execution before it expires; retry
+	// with a fresh quote_id or with quote_id omitted, at a price that can differ.
 	CreatePaymentIntentResponse_Failure_REASON_QUOTE_INSUFFICIENT_HEADROOM CreatePaymentIntentResponse_Failure_Reason = 70
-	// No standing quote for the payment's currency right now (quote_id omitted).
+	// No standing quote for the payment's currency right now (quote_id omitted); wait, then retry.
 	CreatePaymentIntentResponse_Failure_REASON_QUOTE_UNAVAILABLE CreatePaymentIntentResponse_Failure_Reason = 80
 )
 
@@ -875,7 +877,7 @@ type PaymentAuthorizedRequest struct {
 	SettlementAmount *pay.Decimal `protobuf:"bytes,50,opt,name=settlement_amount,json=settlementAmount,proto3" json:"settlement_amount,omitempty"`
 	// * Moment the Issuer observed the deposit final on-chain.
 	ReceivedAt *timestamppb.Timestamp `protobuf:"bytes,60,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
-	// no validation: absent for an Acquirer settled on-chain, so no presence rule applies.
+	// * The fiat terms locked on CreatePaymentIntent; present only for an Acquirer settled in fiat.
 	FiatSettlement *FiatSettlement `protobuf:"bytes,80,opt,name=fiat_settlement,json=fiatSettlement,proto3" json:"fiat_settlement,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1296,7 +1298,7 @@ type PaymentExpiredRequest struct {
 	PaymentRef string `protobuf:"bytes,20,opt,name=payment_ref,json=paymentRef,proto3" json:"payment_ref,omitempty"`
 	// * Moment the intent expired on t-0's clock.
 	ExpiredAt *timestamppb.Timestamp `protobuf:"bytes,30,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`
-	// no validation: absent for an Acquirer settled on-chain, so no presence rule applies.
+	// * The fiat terms locked on CreatePaymentIntent; present only for an Acquirer settled in fiat.
 	FiatSettlement *FiatSettlement `protobuf:"bytes,50,opt,name=fiat_settlement,json=fiatSettlement,proto3" json:"fiat_settlement,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1420,7 +1422,7 @@ type PaymentFailedRequest struct {
 	Reason pay.PaymentFailureReason `protobuf:"varint,70,opt,name=reason,proto3,enum=tzero.v1.pay.PaymentFailureReason" json:"reason,omitempty"`
 	// * Moment the intent became terminally failed.
 	FailedAt *timestamppb.Timestamp `protobuf:"bytes,60,opt,name=failed_at,json=failedAt,proto3" json:"failed_at,omitempty"`
-	// no validation: absent for an Acquirer settled on-chain, so no presence rule applies.
+	// * The fiat terms locked on CreatePaymentIntent; present only for an Acquirer settled in fiat.
 	FiatSettlement *FiatSettlement `protobuf:"bytes,80,opt,name=fiat_settlement,json=fiatSettlement,proto3" json:"fiat_settlement,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1747,13 +1749,13 @@ type CreatePaymentIntentResponse_Success struct {
 	SettlementAmount *pay.Decimal `protobuf:"bytes,140,opt,name=settlement_amount,json=settlementAmount,proto3" json:"settlement_amount,omitempty"`
 	// *
 	// How the customer pays — one variant per payment method, independent of
-	// how the Acquirer is settled. The MVP's only method is a USDt transfer via QR.
+	// how the Acquirer is settled. The only method is a USDt transfer via QR.
 	//
 	// Types that are valid to be assigned to Instructions:
 	//
 	//	*CreatePaymentIntentResponse_Success_UsdtOnChain
 	Instructions isCreatePaymentIntentResponse_Success_Instructions `protobuf_oneof:"instructions"`
-	// * How the Acquirer is settled for this payment, per its configured settlement mode; always present, also when the variant carries no data.
+	// * How the Acquirer is settled for this payment, per its configured settlement mode; always present.
 	// Types that are valid to be assigned to Settlement:
 	//
 	//	*CreatePaymentIntentResponse_Success_Fiat
@@ -1974,7 +1976,7 @@ func (x *CreatePaymentIntentResponse_Success_UsdtOnChainInstructions) GetDeposit
 }
 
 // *
-// On-chain settlement mode; carries no data. The Issuer settles
+// On-chain settlement mode. The Issuer settles
 // settlement_amount in USDt to the Acquirer's registered wallet; no quote
 // and no FX.
 type CreatePaymentIntentResponse_Success_OnchainSettlement struct {
@@ -2180,7 +2182,7 @@ var File_tzero_v1_pay_acquirer_acquirer_proto protoreflect.FileDescriptor
 
 const file_tzero_v1_pay_acquirer_acquirer_proto_rawDesc = "" +
 	"\n" +
-	"$tzero/v1/pay/acquirer/acquirer.proto\x12\x15tzero.v1.pay.acquirer\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19tzero/v1/pay/common.proto\x1a\x1btzero/v1/pay/validate.proto\"\xab\x01\n" +
+	"$tzero/v1/pay/acquirer/acquirer.proto\x12\x15tzero.v1.pay.acquirer\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dtzero/v1/common/timeout.proto\x1a\x19tzero/v1/pay/common.proto\x1a\x1btzero/v1/pay/validate.proto\"\xab\x01\n" +
 	"\vLocalAmount\x12j\n" +
 	"\x05value\x18\n" +
 	" \x01(\v2\x15.tzero.v1.pay.DecimalB=\xbaH:\xba\x014\x12\x1fvalue must be greater than zero\x1a\x11this.unscaled > 0\xc8\x01\x01R\x05value\x120\n" +
@@ -2362,17 +2364,18 @@ const file_tzero_v1_pay_acquirer_acquirer_proto_rawDesc = "" +
 	"\tfailed_at\x18< \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bfailedAt\x12N\n" +
 	"\x0ffiat_settlement\x18P \x01(\v2%.tzero.v1.pay.acquirer.FiatSettlementR\x0efiatSettlementB\x17\n" +
 	"\x0epayment_method\x12\x05\xbaH\x02\b\x01\"\x17\n" +
-	"\x15PaymentFailedResponse2\x8c\x03\n" +
-	"\x0fAcquirerService\x12u\n" +
-	"\x0fGetPaymentQuote\x12-.tzero.v1.pay.acquirer.GetPaymentQuoteRequest\x1a..tzero.v1.pay.acquirer.GetPaymentQuoteResponse\"\x03\x90\x02\x01\x12\x81\x01\n" +
-	"\x13CreatePaymentIntent\x121.tzero.v1.pay.acquirer.CreatePaymentIntentRequest\x1a2.tzero.v1.pay.acquirer.CreatePaymentIntentResponse\"\x03\x90\x02\x02\x12~\n" +
-	"\x12SettlementReceived\x120.tzero.v1.pay.acquirer.SettlementReceivedRequest\x1a1.tzero.v1.pay.acquirer.SettlementReceivedResponse\"\x03\x90\x02\x022\x83\x05\n" +
-	"\x17AcquirerCallbackService\x12{\n" +
-	"\x11PaymentAuthorized\x12/.tzero.v1.pay.acquirer.PaymentAuthorizedRequest\x1a0.tzero.v1.pay.acquirer.PaymentAuthorizedResponse\"\x03\x90\x02\x02\x12\x81\x01\n" +
-	"\x13SettlementInitiated\x121.tzero.v1.pay.acquirer.SettlementInitiatedRequest\x1a2.tzero.v1.pay.acquirer.SettlementInitiatedResponse\"\x03\x90\x02\x02\x12\x81\x01\n" +
-	"\x13SettlementCompleted\x121.tzero.v1.pay.acquirer.SettlementCompletedRequest\x1a2.tzero.v1.pay.acquirer.SettlementCompletedResponse\"\x03\x90\x02\x02\x12r\n" +
-	"\x0ePaymentExpired\x12,.tzero.v1.pay.acquirer.PaymentExpiredRequest\x1a-.tzero.v1.pay.acquirer.PaymentExpiredResponse\"\x03\x90\x02\x02\x12o\n" +
-	"\rPaymentFailed\x12+.tzero.v1.pay.acquirer.PaymentFailedRequest\x1a,.tzero.v1.pay.acquirer.PaymentFailedResponse\"\x03\x90\x02\x02B\xe8\x01\n" +
+	"\x15PaymentFailedResponse2\x9f\x03\n" +
+	"\x0fAcquirerService\x12{\n" +
+	"\x0fGetPaymentQuote\x12-.tzero.v1.pay.acquirer.GetPaymentQuoteRequest\x1a..tzero.v1.pay.acquirer.GetPaymentQuoteResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x01\x12\x87\x01\n" +
+	"\x13CreatePaymentIntent\x121.tzero.v1.pay.acquirer.CreatePaymentIntentRequest\x1a2.tzero.v1.pay.acquirer.CreatePaymentIntentResponse\"\t\xa2\xa7\x1d\x02\b\n" +
+	"\x90\x02\x02\x12\x84\x01\n" +
+	"\x12SettlementReceived\x120.tzero.v1.pay.acquirer.SettlementReceivedRequest\x1a1.tzero.v1.pay.acquirer.SettlementReceivedResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x022\xa2\x05\n" +
+	"\x17AcquirerCallbackService\x12\x81\x01\n" +
+	"\x11PaymentAuthorized\x12/.tzero.v1.pay.acquirer.PaymentAuthorizedRequest\x1a0.tzero.v1.pay.acquirer.PaymentAuthorizedResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x02\x12\x87\x01\n" +
+	"\x13SettlementInitiated\x121.tzero.v1.pay.acquirer.SettlementInitiatedRequest\x1a2.tzero.v1.pay.acquirer.SettlementInitiatedResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x02\x12\x87\x01\n" +
+	"\x13SettlementCompleted\x121.tzero.v1.pay.acquirer.SettlementCompletedRequest\x1a2.tzero.v1.pay.acquirer.SettlementCompletedResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x02\x12x\n" +
+	"\x0ePaymentExpired\x12,.tzero.v1.pay.acquirer.PaymentExpiredRequest\x1a-.tzero.v1.pay.acquirer.PaymentExpiredResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x02\x12u\n" +
+	"\rPaymentFailed\x12+.tzero.v1.pay.acquirer.PaymentFailedRequest\x1a,.tzero.v1.pay.acquirer.PaymentFailedResponse\"\t\xa2\xa7\x1d\x02\b\x1e\x90\x02\x02B\xe8\x01\n" +
 	"\x19com.tzero.v1.pay.acquirerB\rAcquirerProtoP\x01ZDgithub.com/t-0-network/usdt-pay-sdk/go/sdk/gen/tzero/v1/pay/acquirer\xa2\x02\x04TVPA\xaa\x02\x15Tzero.V1.Pay.Acquirer\xca\x02\x15Tzero\\V1\\Pay\\Acquirer\xe2\x02!Tzero\\V1\\Pay\\Acquirer\\GPBMetadata\xea\x02\x18Tzero::V1::Pay::Acquirerb\x06proto3"
 
 var (

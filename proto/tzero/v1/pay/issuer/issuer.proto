@@ -8,6 +8,7 @@ package tzero.v1.pay.issuer;
 
 import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
+import "tzero/v1/common/timeout.proto";
 import "tzero/v1/pay/common.proto";
 import "tzero/v1/pay/validate.proto";
 
@@ -19,11 +20,17 @@ service IssuerService {
   /** Reports a deposit seen on-chain against an intent and the Issuer's final disposition of it. */
   rpc PaymentReceived(PaymentReceivedRequest) returns (PaymentReceivedResponse) {
     option idempotency_level = IDEMPOTENT;
+    option (tzero.v1.common.timeout) = {seconds: 30};
   }
 
-  /** Reports a USDt settlement sent on-chain to the registered destination, for t-0 to verify. */
+  /**
+   * Reports a USDt settlement sent on-chain to the registered destination, for t-0 to verify. The
+   * transaction must be in a block within 10 minutes of the report: verification can fail a
+   * settlement whose transaction it still does not find after that.
+   */
   rpc SettlementSent(SettlementSentRequest) returns (SettlementSentResponse) {
     option idempotency_level = IDEMPOTENT;
+    option (tzero.v1.common.timeout) = {seconds: 30};
   }
 }
 
@@ -32,9 +39,13 @@ service IssuerService {
  * the deposit options for an intent.
  */
 service IssuerCallbackService {
-  /** Reserves one deposit address per supported chain and returns the deposit options. */
+  /**
+   * Reserves one deposit address per supported chain and returns the deposit options.
+   * A repeat with the same payment_intent_id reserves nothing new, and a repeat after a success returns the same instructions.
+   */
   rpc CreatePaymentInstructions(CreatePaymentInstructionsRequest) returns (CreatePaymentInstructionsResponse) {
     option idempotency_level = IDEMPOTENT;
+    option (tzero.v1.common.timeout) = {seconds: 9};
   }
 }
 
@@ -53,7 +64,7 @@ message PaymentReceivedRequest {
     }
   ];
 
-  /** The payment instrument; the MVP's only variant is usdt_on_chain. */
+  /** The payment instrument; the only variant is usdt_on_chain. */
   oneof payment_method {
     option (buf.validate.oneof).required = true;
     tzero.v1.pay.UsdtOnChainPayment usdt_on_chain = 30;
@@ -124,7 +135,7 @@ message PaymentReceivedResponse {
       REASON_INTENT_EXPIRED = 10;
       // No such intent exists, or another Issuer serves it.
       REASON_UNKNOWN_INTENT = 20;
-      // amount_usdt is not exactly the intent's stored amount; authorized outcome only.
+      // amount_usdt is not exactly the amount_usdt commanded on CreatePaymentInstructions; authorized outcome only.
       REASON_AMOUNT_MISMATCH = 30;
       // The transfer is already another intent's recorded deposit; no refund or
       // disposition action follows — reconciled out of band.
@@ -140,7 +151,10 @@ message SettlementSentRequest {
     max_len: 256
   }];
 
-  /** Total USDt settled across the covered intents. */
+  /**
+   * Total USDt settled across the covered intents. The transaction must hold one USDt transfer of
+   * exactly this amount to the destination; the amounts of several transfers are not added up.
+   */
   tzero.v1.pay.Decimal amount_usdt = 20 [
     (buf.validate.field).required = true,
     (buf.validate.field).cel = {
@@ -186,15 +200,14 @@ message SettlementSentResponse {
 
     enum Reason {
       REASON_UNSPECIFIED = 0;
-      // The on-chain transaction is not yet confirmed. Not returned in the MVP, where t-0
-      // records the settlement on the Issuer's report without on-chain verification.
+      // The on-chain transaction is not yet confirmed. SettlementSent does not return this reason.
       REASON_ON_CHAIN_UNCONFIRMED = 10;
       // The confirmed amount does not equal amount_usdt or the covered intents' sum.
       REASON_AMOUNT_MISMATCH = 20;
       // destination_address (or its chain) is not the expected registered (chain, address) pair for the mode.
       REASON_WRONG_DESTINATION = 30;
       // A listed intent is unknown, not authorized, or already covered. Fiat mode also accepts a
-      // settled intent, whose Acquirer confirmation may land before this reimbursement.
+      // settled intent, whose Acquirer confirmation may land before the LP's USDt settlement.
       REASON_INTENT_NOT_SETTLEABLE = 40;
       // Either this on-chain transfer is already recorded under a different settlement_ref,
       // or this settlement_ref is already recorded with different identity fields. The stored
@@ -222,10 +235,7 @@ message CreatePaymentInstructionsRequest {
     }
   ];
 
-  /**
-   * Absolute moment t-0 requires the reservation held until, on t-0's clock.
-   * t-0 sizes the window per intent rather than to a fixed value.
-   */
+  /** Absolute moment t-0 requires the reservation held until, on t-0's clock. */
   google.protobuf.Timestamp expires_at = 40 [(buf.validate.field).timestamp.gt_now = true];
 }
 

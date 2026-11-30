@@ -25,9 +25,7 @@ const (
 )
 
 // *
-// On-chain network a USDt transfer moves over. Live: ETH, BSC, Polygon,
-// Arbitrum and Plasma. TRON carries a value but is not accepted until it goes
-// live in a later phase.
+// On-chain network a USDt transfer moves over.
 type Blockchain int32
 
 const (
@@ -258,7 +256,7 @@ func (x *Decimal) GetExponent() int32 {
 
 // *
 // One on-chain USDt transfer made by the customer. The only payment-method
-// variant in the MVP.
+// variant.
 type UsdtOnChainPayment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// * Chain the customer's USDt transfer moved over.
@@ -324,7 +322,8 @@ func (x *UsdtOnChainPayment) GetSenderAddress() string {
 
 // *
 // One on-chain USDt settlement transfer, as reported by the Issuer on
-// SettlementSent and relayed to the Acquirer on SettlementCompleted.
+// SettlementSent and relayed to the Acquirer on SettlementCompleted or to the
+// LP on UsdtSettlementCompleted.
 type OnChainSettlementDetails struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// * Hash of the settlement transaction.

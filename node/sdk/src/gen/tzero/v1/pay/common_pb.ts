@@ -47,7 +47,7 @@ export const DecimalSchema: GenMessage<Decimal> = /*@__PURE__*/
 /**
  * *
  * One on-chain USDt transfer made by the customer. The only payment-method
- * variant in the MVP.
+ * variant.
  *
  * @generated from message tzero.v1.pay.UsdtOnChainPayment
  */
@@ -84,7 +84,8 @@ export const UsdtOnChainPaymentSchema: GenMessage<UsdtOnChainPayment> = /*@__PUR
 /**
  * *
  * One on-chain USDt settlement transfer, as reported by the Issuer on
- * SettlementSent and relayed to the Acquirer on SettlementCompleted.
+ * SettlementSent and relayed to the Acquirer on SettlementCompleted or to the
+ * LP on UsdtSettlementCompleted.
  *
  * @generated from message tzero.v1.pay.OnChainSettlementDetails
  */
@@ -120,9 +121,7 @@ export const OnChainSettlementDetailsSchema: GenMessage<OnChainSettlementDetails
 
 /**
  * *
- * On-chain network a USDt transfer moves over. Live: ETH, BSC, Polygon,
- * Arbitrum and Plasma. TRON carries a value but is not accepted until it goes
- * live in a later phase.
+ * On-chain network a USDt transfer moves over.
  *
  * @generated from enum tzero.v1.pay.Blockchain
  */
