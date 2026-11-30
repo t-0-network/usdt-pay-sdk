@@ -18,9 +18,10 @@ import java.util.function.Function;
  * }
  * }</pre>
  *
- * <p>This delegates to {@code BlockingNetworkClient.create} in {@code provider-sdk-java}
- * with its default deadlines. For any other client option, call
- * {@code BlockingNetworkClient} directly.
+ * <p>This delegates to {@code BlockingNetworkClient.create} in {@code provider-sdk-java}.
+ * Each call's deadline comes from its method's {@code tzero.v1.common.timeout} option in
+ * the proto: 10 seconds for {@code createPaymentIntent}, 30 seconds for every other call.
+ * For any other client option, call {@code BlockingNetworkClient} directly.
  */
 public final class UsdtPayClient {
 

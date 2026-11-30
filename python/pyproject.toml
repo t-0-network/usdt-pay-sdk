@@ -30,11 +30,13 @@ exclude = ["sdk/src/t0_usdt_pay_sdk/api/"]
 
 [dependency-groups]
 dev = [
-    "protoc-gen-connectrpc>=0.13.0",
+    # Exact: the stubs in the wheel are generated with this version and must match the
+    # connectrpc floor in sdk/pyproject.toml. Move both together.
+    "protoc-gen-connectrpc==0.13.0",
     "protovalidate>=2.1",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
-    "ruff>=0.16.10",
+    "ruff>=0.17.2",
     "mypy>=2.4.0",
     "uvicorn>=0.53.0",
 ]

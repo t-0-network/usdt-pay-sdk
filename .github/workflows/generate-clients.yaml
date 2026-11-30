@@ -34,8 +34,14 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           ref: ${{ github.head_ref }}
 
+      # Pinned, and authenticated to the GitHub API: without a token the download of
+      # buf hits the API's rate limit for anonymous clients.
       - name: Setup buf
-        uses: bufbuild/buf-setup-action@v1
+        uses: bufbuild/buf-action@v1
+        with:
+          version: "1.75.0"
+          setup_only: true
+          github_token: ${{ github.token }}
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -59,9 +65,15 @@ jobs:
         working-directory: node/sdk
         run: buf generate --clean
 
+      # timeout_pb2 is deleted: the Python stubs use t0-provider-sdk's copy, and a second,
+      # different descriptor of the same file fails the process with "duplicate file name".
+      # exclude_paths does not help: the remote plugins still generate the file.
       - name: Generate Python clients
         working-directory: python/sdk
-        run: buf generate --clean
+        run: |
+          buf generate --clean
+          rm -f src/t0_usdt_pay_sdk/api/tzero/v1/common/timeout_pb2.py src/t0_usdt_pay_sdk/api/tzero/v1/common/timeout_pb2.pyi
+          rmdir src/t0_usdt_pay_sdk/api/tzero/v1/common 2>/dev/null || true
 
       - name: Generate Go clients
         working-directory: go/sdk

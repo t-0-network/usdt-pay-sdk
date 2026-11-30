@@ -63,6 +63,14 @@ When handling one:
   makes protovalidate's custom predefined rules (`valid_tx_hash`, `valid_address`)
   unresolvable at runtime, failing responses with `Code.Internal`. A new proto
   file in the sync means a new entry there.
+- `tzero/v1/common/timeout.proto` (the per-method `timeout` option that sets each
+  call's deadline) is committed for Go and Node only. The Python stubs use
+  t0-provider-sdk's copy, as they do for `buf.validate`: a second, different
+  descriptor of the same file fails the process with "duplicate file name".
+  `generate-clients.yaml` deletes `timeout_pb2.py(i)` after `buf generate --clean` in
+  `python/sdk`; do the same when you generate by hand. The import-order tests in
+  `python/sdk/tests/test_deadline.py` fail if the file comes back. Java generates it
+  at build time like every other file.
 - `node/sdk/src/index.ts` re-exports the generated modules with `export *`; ES
   semantics silently drop a name exported by two of them.
   `node/sdk/test/exports.test.ts` fails on such a collision — resolve it with an
