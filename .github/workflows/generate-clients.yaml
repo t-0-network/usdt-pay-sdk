@@ -34,8 +34,14 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           ref: ${{ github.head_ref }}
 
+      # Pinned, and authenticated to the GitHub API: without a token the download of
+      # buf hits the API's rate limit for anonymous clients.
       - name: Setup buf
-        uses: bufbuild/buf-setup-action@v1
+        uses: bufbuild/buf-action@v1
+        with:
+          version: "1.75.0"
+          setup_only: true
+          github_token: ${{ github.token }}
 
       - name: Setup Python
         uses: actions/setup-python@v7

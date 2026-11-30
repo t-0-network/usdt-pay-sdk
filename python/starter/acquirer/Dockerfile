@@ -2,7 +2,7 @@
 #
 #   docker build -t usdt-pay-acquirer .
 #
-FROM python:3.13-slim AS builder
+FROM python:3.14-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 
@@ -13,7 +13,7 @@ RUN uv sync --no-dev --frozen --no-install-project
 COPY . .
 RUN uv sync --no-dev --frozen --no-editable
 
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 RUN useradd --create-home appuser
 USER appuser

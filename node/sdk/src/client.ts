@@ -13,8 +13,9 @@ import { createClient as createProviderClient, type Client, type SignerFunction 
  * `baseUrl` is the pay API's base URL and is required. The provider client throws
  * an error for a missing or empty base URL.
  *
- * Every call gets provider-sdk's default deadline; a `{ timeoutMs }` in a call's
- * second argument replaces it for that call.
+ * Each call's deadline comes from its method in the proto (the `tzero.v1.common.timeout`
+ * option): 10 seconds for `createPaymentIntent`, 30 seconds for every other call. A
+ * `{ timeoutMs }` in a call's second argument replaces it for that call.
  *
  * @param signer    your secp256k1 private key as hex or raw bytes, or a signing function if the
  *                  key lives in an HSM or KMS and never reaches this process

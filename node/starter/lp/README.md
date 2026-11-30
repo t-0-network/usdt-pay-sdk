@@ -9,8 +9,7 @@ This README says what to build — for what every field and decline code means, 
 
 ## Prerequisites
 
-- Node.js 20.19 or a later 20.x release, or Node.js 22.12 or newer
-  (`"engines": { "node": "^20.19.0 || >=22.12.0" }`).
+- Node.js 22.12 or newer (`"engines": { "node": ">=22.12.0" }`).
 - The t-0 network public key. It comes from your t-0 onboarding contact, along with
   a `TZERO_ENDPOINT` you can reach.
 
@@ -244,7 +243,7 @@ docker run -p 8080:8080 --env-file .env usdt-pay-lp
 ```
 
 The image carries no `.env` on purpose: your private key does not belong in a layer.
-It runs on `node:24-alpine` as the non-root `node` user.
+It runs on `node:26-alpine` as the non-root `node` user.
 
 On `SIGINT` or `SIGTERM` the app stops the quote timer and taking calls, gives the
 ones in flight up to 15 seconds to finish, and exits 0. `docker stop` waits only 10

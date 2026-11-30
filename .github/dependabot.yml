@@ -1,17 +1,31 @@
-# ci-batch: group non-crypto deps into one weekly PR per batch.
-#
-# How it works: multi-ecosystem-groups.ci-batch owns one PR that combines
-# github-actions + npm + gradle + uv bumps. Each ecosystem entry joins it via
-# `multi-ecosystem-group: ci-batch` and lists allowed patterns explicitly.
-#
-# A dependency NOT in any `patterns` list shows up as a solo PR — add it here
-# when triaged. Crypto / signing-path libs (@noble/*) stay solo on purpose
-# (Tier-3 review policy).
+# Dependency-update policy:
+#   * ONE weekly PR ("ci-batch") for every dependency, across the four SDK
+#     ecosystems, the starters and CI.
+#   * Every entry uses `patterns: ["*"]`. In a multi-ecosystem group Dependabot
+#     updates only what matches the group's patterns and never opens a pull
+#     request for anything else (dependabot-core,
+#     updater/lib/dependabot/updater/operations/group_update_all_versions.rb:
+#     `run_ungrouped_dependency_updates unless job.multi_ecosystem_update?`).
+#     An allowlist therefore drops every dependency it does not name.
+#   * Signing-path libraries arrive in the same batch: connectrpc.com/connect,
+#     golang.org/x/crypto, github.com/btcsuite/*, github.com/decred/*,
+#     @noble/curves. When the batch moves one, its audit is done in that pull
+#     request, or the library is held back with
+#     `@dependabot ignore <name> <version>` and updated on its own.
+#   * A batch that moves the exact protoc-gen-connectrpc pin in
+#     python/pyproject.toml regenerates the Python stubs (buf generate --clean in
+#     python/sdk) and raises the connectrpc floor in python/sdk/pyproject.toml in
+#     the same pull request.
+#   * Checked by hand, because Dependabot cannot or should not: the starters'
+#     Docker base images (a docker entry would propose non-LTS tags, and the
+#     floating tags already pick up patch releases), and the Buf CLI pin, the
+#     buf.gen.yaml plugin pins and buf.lock.
+#   * provider-sdk is pinned exact in every SDK and bumped deliberately, together
+#     with what moves with it: @connectrpc/connect (node) and io.grpc:* (java).
 #
 # gomod (/cli) is deliberately absent: cli/go.mod and cli/go.sum are among the
 # files the provider-sdk sync overwrites (list in CLAUDE.md, "The CLI sync"),
-# so any Dependabot bump there is reverted by the next sync PR. Its only dep
-# (decred/secp256k1) is crypto and would be solo anyway. Upstream owns it.
+# so any Dependabot bump there is reverted by the next sync PR. Upstream owns it.
 version: 2
 
 multi-ecosystem-groups:
@@ -26,8 +40,11 @@ multi-ecosystem-groups:
       prefix: "chore(deps)"
 
 updates:
+  # "/" covers .github/workflows only; composite actions need their own directories.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     multi-ecosystem-group: "ci-batch"
     patterns: ["*"]
     cooldown:
@@ -36,68 +53,52 @@ updates:
   - package-ecosystem: "npm"
     directory: "/node"
     multi-ecosystem-group: "ci-batch"
+    patterns: ["*"]
     cooldown:
       default-days: 3
     ignore:
       - dependency-name: "@t-0/provider-sdk"                       # pinned exact, bump deliberately
       - dependency-name: "@t-0/usdt-pay-sdk"                       # starter, release-owned
       - dependency-name: "@connectrpc/connect"                     # exact, moves with provider-sdk's pin
-    patterns:
-      - "@bufbuild/*"
-      - "@types/*"
-      - "typescript"
-      - "tsx"
-      - "dotenv"
 
+  # /java includes the starter's build, but not its own Gradle wrapper, so the
+  # starter is listed as well.
   - package-ecosystem: "gradle"
-    directory: "/java"
+    directories:
+      - "/java"
+      - "/java/starter/acquirer"
     multi-ecosystem-group: "ci-batch"
+    patterns: ["*"]
     cooldown:
       default-days: 3
     ignore:
-      - dependency-name: "network.t-0:provider-sdk-java"           # gradle.properties, not a floating range
+      - dependency-name: "network.t-0:provider-sdk-java"           # gradle.properties, bump deliberately
       - dependency-name: "network.t-0:usdt-pay-sdk-java"           # starter, release-owned
-    patterns:
-      - "com.gradleup.*"
-      - "build.buf*"
-      - "org.gradle.toolchains.*"
-      - "gradle-wrapper"
-      - "io.grpc:*"
-      - "org.slf4j:*"
-      - "ch.qos.logback:*"
-      - "io.github.cdimascio:*"
-      - "javax.annotation:*"
-      - "org.junit.*"
+      - dependency-name: "io.grpc:*"                               # moves with provider-sdk's gRPC
 
   - package-ecosystem: "gomod"
-    directory: "/go/sdk"
+    directories:
+      - "/go/sdk"
+      - "/go/starter/acquirer"
     multi-ecosystem-group: "ci-batch"
+    patterns: ["*"]
     cooldown:
       default-days: 3
     ignore:
       - dependency-name: "github.com/t-0-network/provider-sdk/go"  # pinned exact, bump deliberately
-    patterns:
-      - "connectrpc.com/*"
-      - "google.golang.org/protobuf"
-      - "buf.build/*"
+      - dependency-name: "github.com/t-0-network/usdt-pay-sdk/go/sdk" # starter, release-owned
 
   - package-ecosystem: "uv"
     directory: "/python"
     multi-ecosystem-group: "ci-batch"
+    patterns: ["*"]
+    # The floors in python/sdk/pyproject.toml and the starter's pyproject.toml are
+    # what customers install against. Without this, Dependabot raises every floor to
+    # the newest release. It now moves uv.lock and leaves a floor alone unless the
+    # new release falls outside it.
+    versioning-strategy: "increase-if-necessary"
     cooldown:
       default-days: 3
     ignore:
-      - dependency-name: "t0-provider-sdk"                         # pinned ==
+      - dependency-name: "t0-provider-sdk"                         # pinned ==, bump deliberately
       - dependency-name: "t0-usdt-pay-sdk"                         # starter, release-owned
-    patterns:
-      - "connectrpc"
-      - "protobuf"
-      - "protovalidate"
-      - "protoc-gen-*"
-      - "pytest"
-      - "pytest-*"
-      - "ruff"
-      - "mypy"
-      - "uvicorn"
-      - "python-dotenv"
-      - "hatchling"

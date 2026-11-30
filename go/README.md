@@ -41,6 +41,10 @@ t0, err := usdtpay.CreateClient(baseURL, privateKeyHex,
 `baseURL` is the pay API's base URL and must be non-empty. An empty string returns
 an error from provider-sdk.
 
+Each call's deadline comes from its method in the proto (the `tzero.v1.common.timeout`
+option): 10 seconds for `CreatePaymentIntent`, 30 seconds for every other call. A
+deadline on the call's context replaces it.
+
 When the key lives in an HSM or KMS and never reaches this process, build the
 client with provider-sdk directly and give it a `crypto.SignFn` (from
 `github.com/t-0-network/provider-sdk/go/crypto`) instead of a key:

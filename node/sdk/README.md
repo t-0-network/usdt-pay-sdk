@@ -231,8 +231,9 @@ All 14 endpoints are unary request/response — nothing in this contract streams
 `baseUrl` is the pay API's base URL and is required. A missing or empty base URL
 throws an error from provider-sdk.
 
-Every call gets provider-sdk's default deadline; a `{ timeoutMs }` in a call's second
-argument replaces it for that call.
+Each call's deadline comes from its method in the proto (the `tzero.v1.common.timeout`
+option): 10 seconds for `createPaymentIntent`, 30 seconds for every other call. A
+`{ timeoutMs }` in a call's second argument replaces it for that call.
 
 `signer` takes a hex private key or its raw bytes, or a `SignerFunction` when the key
 lives in an HSM or KMS and never reaches this process.

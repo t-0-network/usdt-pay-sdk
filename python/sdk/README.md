@@ -94,8 +94,10 @@ response = await t0.create_payment_intent(request)
 `base_url` is the pay API's base URL and is required. Omitting it raises
 `TypeError`; passing `None` or an empty string raises `ValueError` from provider-sdk.
 
-Every call gets provider-sdk's default deadline; `timeout_ms=` on a call replaces it
-for that call: `await t0.create_payment_intent(request, timeout_ms=30_000)`.
+Each call's deadline comes from its method in the proto (the `tzero.v1.common.timeout`
+option): 10 seconds for `create_payment_intent`, 30 seconds for every other call.
+`timeout_ms=` on a call replaces it for that call:
+`await t0.create_payment_intent(request, timeout_ms=30_000)`.
 
 `signer` takes a hex private key, or a `SignFn` when the key lives in an HSM
 or KMS and never reaches this process.

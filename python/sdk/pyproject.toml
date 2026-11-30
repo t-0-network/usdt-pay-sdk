@@ -8,7 +8,7 @@ authors = [
     { name = "T-0 Network" },
 ]
 dependencies = [
-    "t0-provider-sdk==1.3.2",
+    "t0-provider-sdk==1.4.2",
     # The version the stubs are generated with: from 0.13 `MethodInfo` requires `stream_type`.
     "connectrpc>=0.13.0",
     "protobuf>=7.36.2",

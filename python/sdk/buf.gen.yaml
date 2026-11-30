@@ -10,3 +10,8 @@ plugins:
       - protobuf=google
 inputs:
   - directory: proto
+    # timeout.proto comes from t0-provider-sdk, as buf.validate does: its tzero.v1.common.timeout_pb2
+    # is serialized with provider-sdk's file options, and two different descriptors for one file in
+    # the default pool fail the process with "duplicate file name".
+    exclude_paths:
+      - proto/tzero/v1/common/timeout.proto

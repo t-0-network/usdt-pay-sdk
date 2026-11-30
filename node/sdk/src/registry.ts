@@ -4,6 +4,7 @@ import { file_tzero_v1_pay_acquirer_acquirer } from "./gen/tzero/v1/pay/acquirer
 import { file_tzero_v1_pay_lp_lp } from "./gen/tzero/v1/pay/lp/lp_pb.js";
 import { file_tzero_v1_pay_common } from "./gen/tzero/v1/pay/common_pb.js";
 import { file_tzero_v1_pay_validate } from "./gen/tzero/v1/pay/validate_pb.js";
+import { file_tzero_v1_common_timeout } from "./gen/tzero/v1/common/timeout_pb.js";
 
 /**
  * Registry covering the pay contract protos. Every file is listed explicitly:
@@ -18,4 +19,5 @@ export const payRegistry = createRegistry(
   file_tzero_v1_pay_lp_lp,
   file_tzero_v1_pay_common,
   file_tzero_v1_pay_validate,
+  file_tzero_v1_common_timeout,
 );
