@@ -34,9 +34,9 @@ dev = [
     # connectrpc floor in sdk/pyproject.toml. Move both together.
     "protoc-gen-connectrpc==0.13.0",
     "protovalidate>=2.1",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.2",
-    "mypy>=2.4.0",
+    "mypy>=2.4.1",
     "uvicorn>=0.53.0",
 ]

@@ -92,10 +92,12 @@ updates:
     directory: "/python"
     multi-ecosystem-group: "ci-batch"
     patterns: ["*"]
-    # The floors in python/sdk/pyproject.toml and the starter's pyproject.toml are
-    # what customers install against. Without this, Dependabot raises every floor to
-    # the newest release. It now moves uv.lock and leaves a floor alone unless the
-    # new release falls outside it.
+    # The floors in python/sdk/pyproject.toml and the starter's dependencies are what
+    # customers install against. Without this, Dependabot raises every floor to the
+    # newest release; with it, Dependabot should move only uv.lock while the new
+    # release fits the floor. It still raised the [dependency-groups] floors in
+    # #137 (pytest, pytest-asyncio, mypy), so check in each batch that it left the
+    # runtime floors alone.
     versioning-strategy: "increase-if-necessary"
     cooldown:
       default-days: 3
