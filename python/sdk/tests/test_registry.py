@@ -8,7 +8,6 @@ from pathlib import Path
 
 import protovalidate
 import t0_usdt_pay_sdk
-from t0_usdt_pay_sdk import registry
 from t0_usdt_pay_sdk.api.tzero.v1.pay import common_pb2
 from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer import acquirer_pb2
 
@@ -17,9 +16,9 @@ def _validator() -> protovalidate.Validator:
     return protovalidate.Validator()
 
 
-def test_every_generated_module_is_registered():
-    """registry.py lists the generated modules by hand. The files on disk are the list to compare
-    with. timeout_pb2 is registered too and is not on disk: it is provider-sdk's."""
+def test_importing_the_sdk_registers_every_generated_module():
+    """registry.py lists the generated modules by hand, and the package imports it. The files on disk
+    are the list to compare with. A fresh interpreter, because the tests import modules themselves."""
     package = Path(t0_usdt_pay_sdk.__file__).parent
     generated = {
         ".".join((package.name, *path.relative_to(package).with_suffix("").parts))
@@ -27,8 +26,14 @@ def test_every_generated_module_is_registered():
     }
     assert "t0_usdt_pay_sdk.api.tzero.v1.pay.common_pb2" in generated, "the generated code was not found"
 
-    missing = generated - {module.__name__ for module in registry._MODULES}
-    assert not missing, f"registry.py does not list {sorted(missing)}"
+    loaded = subprocess.run(
+        [sys.executable, "-c", "import sys, t0_usdt_pay_sdk; print(*sys.modules, sep='\\n')"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    missing = generated - set(loaded)
+    assert not missing, f"importing t0_usdt_pay_sdk does not register {sorted(missing)}"
 
 
 def test_valid_create_payment_intent_request_passes():

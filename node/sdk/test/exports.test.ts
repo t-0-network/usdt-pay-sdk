@@ -7,37 +7,34 @@ import { payRegistry } from "../src/registry.js";
 type Desc = DescEnum | DescExtension | DescMessage | DescService;
 const KINDS: ReadonlySet<unknown> = new Set<Desc["kind"]>(["enum", "extension", "message", "service"]);
 
-// The services, messages, enums and extensions that a module exports.
-function descriptors(module: object): Desc[] {
-  return Object.values(module).filter((value) => KINDS.has(value?.kind));
-}
-
 // index.ts, crypto.ts and registry.ts list the generated files by hand. The files on disk are
 // the list to compare with, so a new proto file that nobody added fails the two tests below.
 // buf/ is not part of the pay contract.
-async function generatedDescriptors(): Promise<Desc[]> {
+async function generatedExports(): Promise<[name: string, value: any][]> {
   const gen = new URL("../src/gen/", import.meta.url);
   const files = readdirSync(gen, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith("_pb.ts") && !file.startsWith("buf"));
   const modules = await Promise.all(files.map((file) => import(new URL(file, gen).href)));
-  const found = modules.flatMap(descriptors);
-  assert.ok(found.some((desc) => desc.typeName === "tzero.v1.pay.Decimal"), "the generated code was not found");
+  const found = modules.flatMap((module) => Object.entries(module));
+  assert.ok(found.some(([name]) => name === "DecimalSchema"), "the generated code was not found");
   return found;
 }
 
 // `export *` drops a name that two modules export instead of failing, so two generated files
-// that share a name fail this test too: re-export that name explicitly.
+// that share a name fail this test too: re-export that name explicitly. An enum has two exports,
+// its descriptor and the object with its values, and both are checked.
 test("the root exports every generated service, message and enum", async () => {
-  const exported = new Set(descriptors(await import("../src/index.js")));
-  const missing = (await generatedDescriptors())
-    .filter((desc) => desc.kind !== "extension" && !exported.has(desc))
-    .map((desc) => desc.typeName);
+  const root: Record<string, unknown> = await import("../src/index.js");
+  const missing = (await generatedExports())
+    .filter(([name, value]) => value.kind !== "extension" && value.kind !== "file" && root[name] !== value)
+    .map(([name]) => name);
   assert.deepEqual(missing, [], "src/index.ts does not export these");
 });
 
 // Without an extension in the registry, protovalidate cannot resolve the rule or option it defines.
 test("payRegistry has every generated service, message, enum and extension", async () => {
-  const missing = (await generatedDescriptors())
+  const missing = (await generatedExports())
+    .flatMap(([, value]): Desc[] => (KINDS.has(value.kind) ? [value] : []))
     .filter((desc) => payRegistry.get(desc.typeName) !== desc)
     .map((desc) => desc.typeName);
   assert.deepEqual(missing, [], "src/registry.ts does not list the files of these");
