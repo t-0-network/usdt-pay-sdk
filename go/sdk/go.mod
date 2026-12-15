@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	connectrpc.com/connect v1.21.1
-	github.com/t-0-network/provider-sdk/go v1.5.3
+	github.com/t-0-network/provider-sdk/go v1.6.0
 	google.golang.org/protobuf v1.36.12
 )
 

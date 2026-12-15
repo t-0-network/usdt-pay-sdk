@@ -1,4 +1,5 @@
-"""The pay contract's custom rules fire through every server factory and through validate.
+"""The pay contract's custom rules fire through every server factory, for requests and responses,
+and through validate.
 
 valid_address and valid_tx_hash are proto2 extensions in this SDK's own generated code. These
 tests make one fire through create_asgi_app, create_wsgi_app and validate, so a rule that could
@@ -32,6 +33,13 @@ from t0_usdt_pay_sdk import (
     validate,
 )
 from t0_usdt_pay_sdk.api.tzero.v1.pay import common_pb2
+from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer import acquirer_pb2
+from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer.acquirer_connect import (
+    AcquirerCallbackService,
+    AcquirerCallbackServiceASGIApplication,
+    AcquirerCallbackServiceSync,
+    AcquirerCallbackServiceWSGIApplication,
+)
 from t0_usdt_pay_sdk.api.tzero.v1.pay.issuer import issuer_pb2
 from t0_usdt_pay_sdk.api.tzero.v1.pay.issuer.issuer_connect import (
     IssuerCallbackServiceASGIApplication,
@@ -43,8 +51,12 @@ NETWORK_PRIVATE_KEY = "0x6b30303de7b26bfb1222b317a52113357f8bb06de00160b4261a2fe
 NETWORK_PUBLIC_KEY = public_key_from_private_key(NETWORK_PRIVATE_KEY)
 
 PATH = "/tzero.v1.pay.issuer.IssuerCallbackService/CreatePaymentInstructions"
+AUTHORIZED_PATH = "/tzero.v1.pay.acquirer.AcquirerCallbackService/PaymentAuthorized"
 BAD_RESPONSE_MESSAGE = (
     "response validation failed: success.deposit_options[0].deposit_address: must be 34-42 characters"
+)
+BAD_REQUEST_MESSAGE = (
+    "request validation failed: usdt_on_chain.on_chain_tx_hash: must be 64 hex characters, optionally 0x-prefixed"
 )
 
 
@@ -75,6 +87,21 @@ def _valid_request_body() -> bytes:
     return request.SerializeToString()
 
 
+def _authorized_body(tx_hash: str) -> bytes:
+    """A PaymentAuthorizedRequest whose only rule that tx_hash can break is valid_tx_hash."""
+    request = acquirer_pb2.PaymentAuthorizedRequest(
+        payment_intent_id=1,
+        payment_ref="order-1",
+        settlement_amount=common_pb2.Decimal(unscaled=1000, exponent=-2),
+    )
+    request.usdt_on_chain.chain = common_pb2.BLOCKCHAIN_ETH
+    request.usdt_on_chain.on_chain_tx_hash = tx_hash
+    request.usdt_on_chain.sender_address = "0x" + "aa" * 20
+    request.approved_at.GetCurrentTime()
+    request.received_at.GetCurrentTime()
+    return request.SerializeToString()
+
+
 def _signed_headers(body: bytes) -> dict[str, str]:
     """X-Public-Key, X-Signature and X-Signature-Timestamp over Keccak256(body + 64-bit LE ms)."""
     timestamp_ms = int(time.time() * 1000)
@@ -89,7 +116,8 @@ def _signed_headers(body: bytes) -> dict[str, str]:
 
 
 def _error(status: int, body: bytes) -> tuple[str, str]:
-    assert status != 200, "the response was served, not refused"
+    if status == 200:
+        return "ok", ""
     error = json.loads(body)
     return error["code"], error["message"]
 
@@ -104,12 +132,30 @@ class _BadIssuerSync:
         return _bad_instructions()
 
 
-async def _call_asgi(app, body: bytes) -> tuple[str, str]:
+class _Acquirer(AcquirerCallbackService):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def payment_authorized(self, request, ctx):
+        self.calls += 1
+        return acquirer_pb2.PaymentAuthorizedResponse()
+
+
+class _AcquirerSync(AcquirerCallbackServiceSync):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def payment_authorized(self, request, ctx):
+        self.calls += 1
+        return acquirer_pb2.PaymentAuthorizedResponse()
+
+
+async def _call_asgi(app, body: bytes, path: str = PATH) -> tuple[str, str]:
     headers = {"content-type": "application/proto", **_signed_headers(body)}
     scope = {
         "type": "http",
         "method": "POST",
-        "path": PATH,
+        "path": path,
         "root_path": "",
         "query_string": b"",
         "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
@@ -126,10 +172,10 @@ async def _call_asgi(app, body: bytes) -> tuple[str, str]:
     return _error(sent[0]["status"], b"".join(m.get("body", b"") for m in sent[1:]))
 
 
-def _call_wsgi(app, body: bytes) -> tuple[str, str]:
+def _call_wsgi(app, body: bytes, path: str = PATH) -> tuple[str, str]:
     environ = {
         "REQUEST_METHOD": "POST",
-        "PATH_INFO": PATH,
+        "PATH_INFO": path,
         "SCRIPT_NAME": "",
         "CONTENT_TYPE": "application/proto",
         "CONTENT_LENGTH": str(len(body)),
@@ -155,6 +201,30 @@ def test_create_asgi_app_refuses_a_response_that_breaks_a_custom_rule():
 def test_create_wsgi_app_refuses_a_response_that_breaks_a_custom_rule():
     app = create_wsgi_app(NETWORK_PUBLIC_KEY, handler_sync(IssuerCallbackServiceWSGIApplication, _BadIssuerSync()))
     assert _call_wsgi(app, _valid_request_body()) == ("internal", BAD_RESPONSE_MESSAGE)
+
+
+def test_create_asgi_app_refuses_a_request_that_breaks_a_custom_rule():
+    acquirer = _Acquirer()
+    app = create_asgi_app(NETWORK_PUBLIC_KEY, handler(AcquirerCallbackServiceASGIApplication, acquirer))
+
+    answer = asyncio.run(_call_asgi(app, _authorized_body("0xabc"), AUTHORIZED_PATH))
+    assert answer == ("invalid_argument", BAD_REQUEST_MESSAGE)
+    assert acquirer.calls == 0
+
+    assert asyncio.run(_call_asgi(app, _authorized_body("0x" + "ab" * 32), AUTHORIZED_PATH)) == ("ok", "")
+    assert acquirer.calls == 1
+
+
+def test_create_wsgi_app_refuses_a_request_that_breaks_a_custom_rule():
+    acquirer = _AcquirerSync()
+    app = create_wsgi_app(NETWORK_PUBLIC_KEY, handler_sync(AcquirerCallbackServiceWSGIApplication, acquirer))
+
+    answer = _call_wsgi(app, _authorized_body("0xabc"), AUTHORIZED_PATH)
+    assert answer == ("invalid_argument", BAD_REQUEST_MESSAGE)
+    assert acquirer.calls == 0
+
+    assert _call_wsgi(app, _authorized_body("0x" + "ab" * 32), AUTHORIZED_PATH) == ("ok", "")
+    assert acquirer.calls == 1
 
 
 def test_validate_fires_a_custom_rule():

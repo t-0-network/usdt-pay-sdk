@@ -62,6 +62,10 @@ shutdown, err := usdtpay.StartServer(":8080", networkPublicKey,
 defer shutdown(context.Background())
 ```
 
+The server validates every request before it calls your handler. A request that breaks
+a rule of the contract is refused with `CodeInvalidArgument` and "request validation failed:
+<field path>: <message>".
+
 Every response is validated against the contract's `buf.validate` constraints on
 the way out. To check one inside a handler first, for instance to answer with the
 `failure` arm instead of an opaque `CodeInternal`, call provider-sdk's

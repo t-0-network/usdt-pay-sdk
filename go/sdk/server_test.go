@@ -63,7 +63,7 @@ const networkPrivateKey = "0x6b30303de7b26bfb1222b317a52113357f8bb06de00160b4261
 
 const (
 	badResponseMessage = "response validation failed: success.deposit_options[0].deposit_address: must be 34-42 characters"
-	badRequestMessage  = "validation error: usdt_on_chain.on_chain_tx_hash: must be 64 hex characters, optionally 0x-prefixed"
+	badRequestMessage  = "request validation failed: usdt_on_chain.on_chain_tx_hash: must be 64 hex characters, optionally 0x-prefixed"
 )
 
 // badInstructions breaks exactly one rule: deposit_address is too short.

@@ -22,7 +22,7 @@
     "dotenv": "^18.0.10"
   },
   "devDependencies": {
-    "@connectrpc/connect": "2.4.0",
+    "@connectrpc/connect": "2.4.1",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"

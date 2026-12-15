@@ -12,9 +12,11 @@ import java.util.concurrent.TimeUnit;
  * PaymentAuthorized / SettlementInitiated / SettlementCompleted / PaymentExpired / PaymentFailed,
  * issuers host CreatePaymentInstructions, LPs host ExecuteQuote / UsdtSettlementCompleted.
  *
- * <p>Every inbound request is signature-verified against the t-0 network public key
- * before it reaches your handler, and every response is validated against the
- * contract's constraints on the way out.
+ * <p>Every inbound request is signature-verified against the t-0 network public key and
+ * validated against the contract's constraints before it reaches your handler. One that
+ * breaks a constraint is refused with {@code INVALID_ARGUMENT}
+ * "request validation failed: &lt;field path&gt;: &lt;message&gt;". Every response is validated
+ * on the way out.
  *
  * <p>It serves the services you register, plus the standard
  * {@code grpc.health.v1.Health} the transport mounts on every server it builds.

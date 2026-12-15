@@ -693,7 +693,7 @@ wheels = [
 
 [[package]]
 name = "t0-provider-sdk"
-version = "1.5.3"
+version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "connectrpc" },
@@ -703,9 +703,9 @@ dependencies = [
     { name = "pycryptodome" },
     { name = "pyqwest" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/56/e0adc77932532793c932e31aaf19f52c5ffae19eba81ee6946f48488fb78/t0_provider_sdk-1.5.3.tar.gz", hash = "sha256:f9ef76605bfc67412b4d76fce6680f799ee2a8cc51dfa220123ec8a2f8ccafab", size = 204562, upload-time = "2026-12-15T12:14:14.614Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/58/fe3ec521214377d880b4e00d0aed3ebcf08cfdf21f59b85f41852182a79e/t0_provider_sdk-1.6.0.tar.gz", hash = "sha256:647929e34dd78a2c5fcad029b19dc1f33ada96a0995d2847f55c3461b5d2bf92", size = 206691, upload-time = "2026-12-15T13:11:14.642Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a1/b1/ff958913400917867fb33633060c83ac1e804b85db31480711be1a2ac39d/t0_provider_sdk-1.5.3-py3-none-any.whl", hash = "sha256:68c180b1d90a405c9484e82520defb16772d3c29ad824c14601480658c7e7a55", size = 194153, upload-time = "2026-12-15T12:14:13.293Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/d5/11f8ab37b7184ac7c49715a836f49603ddd5154ff5815166cba5c27b4f8c/t0_provider_sdk-1.6.0-py3-none-any.whl", hash = "sha256:b6cb388a95b47672381d03ea0fde3676525156c57d26f0aa1f6b281eba18aff6", size = 194371, upload-time = "2026-12-15T13:11:13.733Z" },
 ]
 
 [[package]]
@@ -722,7 +722,7 @@ dependencies = [
 requires-dist = [
     { name = "connectrpc", specifier = ">=0.14.0" },
     { name = "protobuf", specifier = ">=7.36.2" },
-    { name = "t0-provider-sdk", specifier = "==1.5.3" },
+    { name = "t0-provider-sdk", specifier = "==1.6.0" },
 ]
 
 [[package]]

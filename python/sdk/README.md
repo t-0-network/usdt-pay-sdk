@@ -67,6 +67,10 @@ from t0_usdt_pay_sdk import Code, ConnectError
 raise ConnectError(Code.UNAVAILABLE, "address pool is unreachable")
 ```
 
+The server validates every request before it calls your handler. A request that breaks
+a rule of the contract is refused with `Code.INVALID_ARGUMENT` and "request validation failed:
+<field path>: <message>".
+
 The server validates every response on the way out. To check a response inside the
 handler first, for instance to answer with the `failure` arm instead of an opaque
 `INTERNAL`, call `validate`:

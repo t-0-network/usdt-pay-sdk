@@ -140,7 +140,7 @@ test("createHandler refuses a request that breaks a custom rule, before the hand
     t0.paymentAuthorized(badAuthorized()),
     isConnectError(
       Code.InvalidArgument,
-      "usdt_on_chain.on_chain_tx_hash: must be 64 hex characters, optionally 0x-prefixed [string.valid_tx_hash]",
+      "request validation failed: usdt_on_chain.on_chain_tx_hash: must be 64 hex characters, optionally 0x-prefixed",
     ),
   );
   assert.equal(calls, 0);

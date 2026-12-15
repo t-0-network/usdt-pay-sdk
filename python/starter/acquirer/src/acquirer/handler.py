@@ -27,7 +27,7 @@ class AcquirerCallbacks:
             "PaymentAuthorized: intent=%d ref=%s amount=%s USDt",
             request.payment_intent_id,
             request.payment_ref,
-            decimal_to_string(request.settlement_amount) if request.HasField("settlement_amount") else "?",
+            decimal_to_string(request.settlement_amount),
         )
         # TODO: record this event idempotently under payment_intent_id, then
         #   notify the merchant / POS that the payment is approved.
@@ -59,7 +59,7 @@ class AcquirerCallbacks:
             "SettlementCompleted: settlement=%d intents=%s amount=%s USDt",
             request.settlement_id,
             list(request.settled_payment_intent_ids),
-            decimal_to_string(request.settlement_amount) if request.HasField("settlement_amount") else "?",
+            decimal_to_string(request.settlement_amount),
         )
         # TODO: record idempotently under settlement_id. Mark the listed intents
         #   as SETTLED — this is terminal in USDt settlement mode.
@@ -84,8 +84,8 @@ class AcquirerCallbacks:
             "PaymentFailed: intent=%d ref=%s disposition=%s reason=%s",
             request.payment_intent_id,
             request.payment_ref,
-            common_pb2.FundsDisposition.Name(request.disposition) if request.disposition else "UNKNOWN",
-            common_pb2.PaymentFailureReason.Name(request.reason) if request.reason else "UNKNOWN",
+            common_pb2.FundsDisposition.Name(request.disposition),
+            common_pb2.PaymentFailureReason.Name(request.reason),
         )
         # TODO: record idempotently under payment_intent_id. Close the pending
         #   order and tell the customer the outcome. request.reason says why
