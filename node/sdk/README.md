@@ -57,8 +57,8 @@ export const issuerCallbackHandler: ServiceImpl<typeof IssuerCallbackService> = 
 ```
 
 The server validates every request before it calls your handler. A request that breaks
-a rule of the contract is refused with `Code.InvalidArgument` and "request validation failed:
-<field path>: <message>".
+a rule of the contract is refused with `Code.InvalidArgument` and
+`request validation failed: <field path>: <message>`.
 
 The server validates every response on the way out. To check a response inside the
 handler first, for instance to answer with the `failure` arm instead of an opaque
@@ -73,7 +73,7 @@ return validate(CreatePaymentInstructionsResponseSchema, response, { registry: p
 The registry is required: without it the contract's custom rules (`valid_address`,
 `valid_tx_hash`) cannot be resolved, and every message that uses one fails with
 "response validation error". An invalid response throws a `ConnectError` with
-`Code.Internal` and "response validation failed: <field path>: <message>", the error
+`Code.Internal` and `response validation failed: <field path>: <message>`, the error
 the server would return for it.
 
 ## Mounting into a server you already run

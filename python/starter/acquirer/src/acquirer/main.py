@@ -6,6 +6,7 @@ Work through the numbered TODOs in order; the README explains each phase.
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
 import signal
 import socket
@@ -93,11 +94,20 @@ async def run_demo_sale(t0: AcquirerServiceClient) -> None:
         logger.warning("CreatePaymentIntent rejected: %s", intent.reason)
 
 
-def listen(port: int) -> socket.socket:
-    """Listen on all interfaces, IPv4 and IPv6 (where the host has it)."""
-    if socket.has_dualstack_ipv6():
-        return socket.create_server(("", port), family=socket.AF_INET6, dualstack_ipv6=True)
-    return socket.create_server(("", port))
+def listen(port: int) -> list[socket.socket]:
+    """Listen on all interfaces, IPv4 and IPv6 (where the host has it).
+
+    One socket for each: a socket for both shows an IPv4 proxy as ::ffff:127.0.0.1, which
+    uvicorn's forwarded_allow_ips does not match, so X-Forwarded-* would be ignored.
+    """
+    ipv4 = socket.create_server(("", port))
+    try:
+        return [ipv4, socket.create_server(("", port), family=socket.AF_INET6)]
+    except OSError as e:
+        if e.errno in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):  # no IPv6 on this host
+            return [ipv4]
+        ipv4.close()
+        raise
 
 
 def stop(server: uvicorn.Server) -> None:
@@ -134,7 +144,7 @@ async def main() -> None:
 
     # Run ASGI server. A shutdown waits up to 15 s for calls in flight.
     server = uvicorn.Server(uvicorn.Config(app, log_level="info", timeout_graceful_shutdown=15))
-    listener = listen(config.port)
+    listeners = listen(config.port)
 
     # uvicorn re-raises SIGINT / SIGTERM once serve() returns, to whatever handler was
     # installed before it started. Installing this one first makes that re-raise land
@@ -143,7 +153,7 @@ async def main() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop, server)
 
-    serving = asyncio.create_task(server.serve(sockets=[listener]))
+    serving = asyncio.create_task(server.serve(sockets=listeners))
     logger.info("Callback server listening on port %d", config.port)
 
     # ──────────────────────────────────────────────────────────────────

@@ -11,13 +11,14 @@ import logging
 from connectrpc.request import RequestContext
 from t0_usdt_pay_sdk.api.tzero.v1.pay import common_pb2
 from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer import acquirer_pb2
+from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer.acquirer_connect import AcquirerCallbackService
 
 from acquirer.internal.decimals import decimal_to_string
 
 logger = logging.getLogger(__name__)
 
 
-class AcquirerCallbacks:
+class AcquirerCallbacks(AcquirerCallbackService):
     async def payment_authorized(
         self,
         request: acquirer_pb2.PaymentAuthorizedRequest,

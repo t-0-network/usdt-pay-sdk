@@ -1,8 +1,10 @@
 """Config validation tests: the exact messages and help a misconfigured start prints."""
 
+import asyncio
 import socket
 
 import pytest
+import uvicorn
 from acquirer import main
 from acquirer.config import ConfigurationError, load_config
 from t0_usdt_pay_sdk import create_asgi_app
@@ -176,8 +178,22 @@ def test_run_prints_malformed_network_public_key(monkeypatch, capsys):
     assert lines[-1] == NETWORK_PUBLIC_KEY_HELP
 
 
+def _free_port() -> int:
+    with socket.create_server(("", 0)) as probe:
+        return probe.getsockname()[1]
+
+
+def _loopbacks() -> list[str]:
+    """The loopback addresses of the host, found without listen()'s own check."""
+    try:
+        socket.create_server(("::1", 0), family=socket.AF_INET6).close()
+    except OSError:
+        return ["127.0.0.1"]
+    return ["127.0.0.1", "::1"]
+
+
 def test_run_prints_startup_failure(keys, monkeypatch, capsys):
-    with main.listen(0) as busy:
+    with socket.create_server(("", 0)) as busy:
         port = busy.getsockname()[1]
         # The message is the system's own, so take it from a second bind.
         with pytest.raises(OSError) as bind_error:
@@ -189,8 +205,35 @@ def test_run_prints_startup_failure(keys, monkeypatch, capsys):
 
 
 def test_listens_on_every_address_family_of_the_host():
-    with main.listen(0) as listener:
-        port = listener.getsockname()[1]
-        hosts = ["127.0.0.1"] + (["::1"] if socket.has_dualstack_ipv6() else [])
-        for host in hosts:
+    port = _free_port()
+    listeners = main.listen(port)
+    try:
+        for host in _loopbacks():
             socket.create_connection((host, port), timeout=5).close()
+    finally:
+        for listener in listeners:
+            listener.close()
+
+
+async def test_a_proxy_on_ipv4_is_trusted():
+    """uvicorn trusts 127.0.0.1 by default, so the app sees the client that the proxy names."""
+    seen = []
+
+    async def app(scope, receive, send):
+        seen.append((scope["client"][0], scope["scheme"]))
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off"))
+    serving = asyncio.create_task(server.serve(sockets=main.listen(port)))
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(
+        b"GET / HTTP/1.1\r\nHost: callback.example.org\r\nConnection: close\r\n"
+        b"X-Forwarded-For: 192.0.2.1\r\nX-Forwarded-Proto: https\r\n\r\n"
+    )
+    await reader.read()
+    writer.close()
+    server.should_exit = True
+    await serving
+    assert seen == [("192.0.2.1", "https")]
