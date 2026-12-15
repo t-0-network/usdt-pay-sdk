@@ -1,9 +1,8 @@
 """Config validation tests: the exact messages and help a misconfigured start prints."""
 
-import sys
+import socket
 
 import pytest
-import uvicorn
 from acquirer import main
 from acquirer.config import ConfigurationError, load_config
 from t0_usdt_pay_sdk import create_asgi_app
@@ -178,17 +177,20 @@ def test_run_prints_malformed_network_public_key(monkeypatch, capsys):
 
 
 def test_run_prints_startup_failure(keys, monkeypatch, capsys):
-    async def startup(self, sockets=None):
-        # What uvicorn does when the bind fails: log the OSError, then sys.exit() inside the except.
-        try:
-            raise OSError(48, "error while attempting to bind on address ('0.0.0.0', 8080): address already in use")
-        except OSError:
-            sys.exit(3)
-
-    monkeypatch.setattr(uvicorn.Server, "startup", startup)
-    assert main.run() == 1
+    with main.listen(0) as busy:
+        port = busy.getsockname()[1]
+        # The message is the system's own, so take it from a second bind.
+        with pytest.raises(OSError) as bind_error:
+            main.listen(port)
+        monkeypatch.setenv("PORT", str(port))
+        assert main.run() == 1
     lines = capsys.readouterr().err.splitlines()
-    assert lines[-1] == (
-        "Acquirer failed to start: [Errno 48] error while attempting to bind on address ('0.0.0.0', 8080): "
-        "address already in use"
-    )
+    assert lines[-1] == f"Acquirer failed to start: {bind_error.value}"
+
+
+def test_listens_on_every_address_family_of_the_host():
+    with main.listen(0) as listener:
+        port = listener.getsockname()[1]
+        hosts = ["127.0.0.1"] + (["::1"] if socket.has_dualstack_ipv6() else [])
+        for host in hosts:
+            socket.create_connection((host, port), timeout=5).close()

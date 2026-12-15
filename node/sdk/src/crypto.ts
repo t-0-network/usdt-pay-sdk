@@ -88,7 +88,8 @@ export { Code, ConnectError } from "@connectrpc/connect";
 export type { ServiceImpl } from "@connectrpc/connect";
 
 // The same four generated modules index.ts re-exports. `export *` silently drops a
-// name two of them export; `test/exports.test.ts` fails the build on such a collision.
+// name two of them export; `test/exports.test.ts` fails on such a collision, and when
+// this list differs from the one in index.ts.
 export * from "./gen/tzero/v1/pay/common_pb.js";
 export * from "./gen/tzero/v1/pay/issuer/issuer_pb.js";
 export * from "./gen/tzero/v1/pay/acquirer/acquirer_pb.js";

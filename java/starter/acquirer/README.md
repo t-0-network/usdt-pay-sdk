@@ -282,4 +282,5 @@ docker run -p 8080:8080 --env-file .env usdt-pay-acquirer
 The image carries no `.env` on purpose: your private key does not belong in a layer.
 It runs on a Java 21 runtime as a non-root user. `docker stop` sends SIGTERM, and
 the app stops taking calls, gives the ones in flight a few seconds to finish, and
-exits 0, as it does on Ctrl-C.
+exits with 143. On Ctrl-C it does the same and exits with 130. These are the JVM's
+codes for the two signals, not a failure.

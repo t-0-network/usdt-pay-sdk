@@ -25,7 +25,7 @@ tests in `sdk/tests/test_deadline.py` fail if the file comes back.
 
 ## Provider SDK
 
-`t0-provider-sdk==1.4.2` is pinned exact in `python/sdk/pyproject.toml`. Bump
+`t0-provider-sdk==1.5.3` is pinned exact in `python/sdk/pyproject.toml`. Bump
 deliberately, not as drive-by. `buf.validate` descriptors are owned by
 provider-sdk's `api/buf/` package — this SDK ships no `buf/` directory.
 

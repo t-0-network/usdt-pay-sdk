@@ -21,7 +21,7 @@ class AcquirerCallbacks:
     async def payment_authorized(
         self,
         request: acquirer_pb2.PaymentAuthorizedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentAuthorizedRequest, acquirer_pb2.PaymentAuthorizedResponse],
     ) -> acquirer_pb2.PaymentAuthorizedResponse:
         logger.info(
             "PaymentAuthorized: intent=%d ref=%s amount=%s USDt",
@@ -36,7 +36,7 @@ class AcquirerCallbacks:
     async def settlement_initiated(
         self,
         request: acquirer_pb2.SettlementInitiatedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.SettlementInitiatedRequest, acquirer_pb2.SettlementInitiatedResponse],
     ) -> acquirer_pb2.SettlementInitiatedResponse:
         logger.info(
             "SettlementInitiated: fiat_settlement=%d lp=%d ref=%s intents=%s",
@@ -53,7 +53,7 @@ class AcquirerCallbacks:
     async def settlement_completed(
         self,
         request: acquirer_pb2.SettlementCompletedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.SettlementCompletedRequest, acquirer_pb2.SettlementCompletedResponse],
     ) -> acquirer_pb2.SettlementCompletedResponse:
         logger.info(
             "SettlementCompleted: settlement=%d intents=%s amount=%s USDt",
@@ -68,7 +68,7 @@ class AcquirerCallbacks:
     async def payment_expired(
         self,
         request: acquirer_pb2.PaymentExpiredRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentExpiredRequest, acquirer_pb2.PaymentExpiredResponse],
     ) -> acquirer_pb2.PaymentExpiredResponse:
         logger.info("PaymentExpired: intent=%d ref=%s", request.payment_intent_id, request.payment_ref)
         # TODO: record idempotently under payment_intent_id. Clear the pending
@@ -78,7 +78,7 @@ class AcquirerCallbacks:
     async def payment_failed(
         self,
         request: acquirer_pb2.PaymentFailedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentFailedRequest, acquirer_pb2.PaymentFailedResponse],
     ) -> acquirer_pb2.PaymentFailedResponse:
         logger.info(
             "PaymentFailed: intent=%d ref=%s disposition=%s reason=%s",

@@ -13,19 +13,14 @@ import network.t0.pay.server.UsdtPayServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
-import sun.misc.Signal;
-import sun.misc.SignalHandler;
 
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.io.UncheckedIOException;
-import java.net.BindException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Acquirer starter for the t-0 USDt pay flow.
@@ -66,7 +61,7 @@ public final class Main {
         }
     }
 
-    private static void run(PrintStream err) {
+    private static void run(PrintStream err) throws IOException {
         // A variable set in the environment wins over the same one in .env.
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         Config config = Config.load(dotenv::get, Path.of(".env").toAbsolutePath(), err);
@@ -82,7 +77,7 @@ public final class Main {
         UsdtPayServer server = startCallbackServer(config);
 
         // Before the demo sale, so a Ctrl-C while it waits on t-0 still shuts down cleanly.
-        stopOnSignal(server, t0);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> shutDown(server, t0)));
 
         // ──────────────────────────────────────────────────────────────────
         // Phase 2 — price a sale, then open an intent for it.
@@ -142,7 +137,7 @@ public final class Main {
         }
     }
 
-    static UsdtPayServer startCallbackServer(Config config) {
+    static UsdtPayServer startCallbackServer(Config config) throws IOException {
         UsdtPayServer.Builder builder;
         try {
             builder = UsdtPayServer.create(config.port(), config.networkPublicKey());
@@ -152,57 +147,26 @@ public final class Main {
             throw new ConfigurationException(e.getMessage(), Config.NETWORK_PUBLIC_KEY_HELP);
         }
 
-        try {
-            UsdtPayServer server = builder
-                    .withService(new AcquirerCallbackHandler())
-                    .start();
+        UsdtPayServer server = builder
+                .withService(new AcquirerCallbackHandler())
+                .start();
 
-            log.info("Callback server listening on port {}", server.getPort());
-            return server;
-        } catch (IOException e) {
-            // grpc wraps the bind failure, so the BindException sits two levels down
-            // rather than being what we caught. Worth digging out: 8080 is the busiest
-            // port on a developer's laptop, and the netty frames under it say nothing
-            // the port number does not.
-            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-                if (cause instanceof BindException) {
-                    throw new ConfigurationException(
-                            "Port " + config.port() + " is already in use",
-                            "Something else is listening on it. Set PORT in .env to a free port.");
-                }
-            }
-            throw new UncheckedIOException("the callback server did not start: " + e.getMessage(), e);
-        }
+        log.info("Callback server listening on port {}", server.getPort());
+        return server;
     }
 
     /**
-     * SIGINT (Ctrl-C) and SIGTERM (docker stop, Kubernetes) close the server — it takes
-     * no new calls and gives the ones in flight the SDK's grace period — then the
-     * client, and exit 0. Left to the JVM they exit 130 and 143, which a supervisor
-     * reads as a crash.
-     *
-     * <p>This replaces a shutdown hook rather than adding to one, so nothing closes
-     * twice; logback's and gRPC's own hooks still run on the way out.
+     * Runs as a JVM shutdown hook, on SIGINT (Ctrl-C) and SIGTERM (docker stop,
+     * Kubernetes) among others. It closes the server, which takes no new calls and gives
+     * the ones in flight the SDK's grace period, then the client. The JVM then exits with
+     * its own codes for these signals, 130 and 143.
      */
-    private static void stopOnSignal(UsdtPayServer server, BlockingNetworkClient<?> t0) {
-        AtomicBoolean stopping = new AtomicBoolean();
-        SignalHandler stop = signal -> {
-            // A second Ctrl-C while the first is still draining changes nothing.
-            if (!stopping.compareAndSet(false, true)) {
-                return;
-            }
-            log.info("Shutting down");
-            try {
-                server.close();
-                // A demo call still waiting on t-0 gets the client's grace period, then
-                // is cancelled and comes back as Unknown.
-                t0.close();
-            } finally {
-                System.exit(0);
-            }
-        };
-        Signal.handle(new Signal("TERM"), stop);
-        Signal.handle(new Signal("INT"), stop);
+    private static void shutDown(UsdtPayServer server, BlockingNetworkClient<?> t0) {
+        log.info("Shutting down");
+        server.close();
+        // A demo call still waiting on t-0 gets the client's grace period, then
+        // is cancelled and comes back as Unknown.
+        t0.close();
     }
 
     /** Two lines and nothing else on them: what is wrong, then what to do about it. */

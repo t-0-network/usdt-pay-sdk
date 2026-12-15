@@ -4,14 +4,31 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 
 import protovalidate
+import t0_usdt_pay_sdk
+from t0_usdt_pay_sdk import registry
 from t0_usdt_pay_sdk.api.tzero.v1.pay import common_pb2
 from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer import acquirer_pb2
 
 
 def _validator() -> protovalidate.Validator:
     return protovalidate.Validator()
+
+
+def test_every_generated_module_is_registered():
+    """registry.py lists the generated modules by hand. The files on disk are the list to compare
+    with. timeout_pb2 is registered too and is not on disk: it is provider-sdk's."""
+    package = Path(t0_usdt_pay_sdk.__file__).parent
+    generated = {
+        ".".join((package.name, *path.relative_to(package).with_suffix("").parts))
+        for path in (package / "api").rglob("*_pb2.py")
+    }
+    assert "t0_usdt_pay_sdk.api.tzero.v1.pay.common_pb2" in generated, "the generated code was not found"
+
+    missing = generated - {module.__name__ for module in registry._MODULES}
+    assert not missing, f"registry.py does not list {sorted(missing)}"
 
 
 def test_valid_create_payment_intent_request_passes():

@@ -20,6 +20,16 @@ repositories {
     mavenCentral()
 }
 
+// The starter depends on the published SDK, as a scaffolded project does. Here it is
+// built against the SDK in this tree.
+project(":starter:acquirer") {
+    configurations.all {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("network.t-0:usdt-pay-sdk-java")).using(project(":sdk"))
+        }
+    }
+}
+
 nmcpAggregation {
     centralPortal {
         username = providers.environmentVariable("MAVEN_CENTRAL_USERNAME")
