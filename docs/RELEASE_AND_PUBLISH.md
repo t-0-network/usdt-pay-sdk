@@ -130,6 +130,8 @@ re-cut without a dependency bump.
 ```
 
 Nothing publishes until everything builds and the shared **`preflight`** job passes.
+`verify-jitpack` is the exception in timing only: it polls rather than publishes, so it needs
+just `preflight` + `build-java` and starts the JitPack build as soon as the Java build is green.
 
 `preflight` checks the registries' prerequisites in one place:
 

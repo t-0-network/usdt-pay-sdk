@@ -12,11 +12,14 @@ Start from a scaffolded project rather than from here —
 
 `com.github.t-0-network:usdt-pay-sdk` on [JitPack](https://jitpack.io/#t-0-network/usdt-pay-sdk).
 Scaffolding a project with the CLI (`usdt-pay init`) adds this dependency for you.
+Maven Central stays declared alongside JitPack: it serves this SDK's third-party
+dependencies (gRPC, protobuf, …), which JitPack does not.
 
 **Gradle:**
 
 ```kotlin
 repositories {
+    mavenCentral()
     maven { url = uri("https://jitpack.io") }
 }
 
@@ -29,6 +32,10 @@ dependencies {
 
 ```xml
 <repositories>
+    <repository>
+        <id>central</id>
+        <url>https://repo.maven.apache.org/maven2</url>
+    </repository>
     <repository>
         <id>jitpack.io</id>
         <url>https://jitpack.io</url>

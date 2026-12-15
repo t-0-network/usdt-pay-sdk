@@ -339,7 +339,7 @@ jobs:
           URL="https://jitpack.io/com/github/t-0-network/usdt-pay-sdk/${VERSION}/usdt-pay-sdk-${VERSION}.pom"
           for i in $(seq 1 $MAX_ATTEMPTS); do
             echo "Attempt $i/$MAX_ATTEMPTS - checking $URL"
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
+            HTTP_CODE=$(curl -s --max-time 30 -o /dev/null -w "%{http_code}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "JitPack artifact verified!"
               exit 0
