@@ -1,4 +1,4 @@
-# usdt-pay-sdk-java
+# usdt-pay-sdk
 
 Java SDK for the **t-0 USDt pay flow** — generated gRPC stubs for all three
 roles, over a transport that signs what you send and verifies what arrives.
@@ -10,23 +10,41 @@ Start from a scaffolded project rather than from here —
 
 ## Install
 
-`network.t-0:usdt-pay-sdk-java` on Maven Central. Scaffolding a project with the
-CLI (`usdt-pay init`) adds this dependency for you.
+`com.github.t-0-network:usdt-pay-sdk` on [JitPack](https://jitpack.io/#t-0-network/usdt-pay-sdk).
+Scaffolding a project with the CLI (`usdt-pay init`) adds this dependency for you.
+Maven Central stays declared alongside JitPack: it serves this SDK's third-party
+dependencies (gRPC, protobuf, …), which JitPack does not.
 
 **Gradle:**
 
 ```kotlin
+repositories {
+    mavenCentral()
+    maven { url = uri("https://jitpack.io") }
+}
+
 dependencies {
-    implementation("network.t-0:usdt-pay-sdk-java:$usdtPaySdkVersion")
+    implementation("com.github.t-0-network:usdt-pay-sdk:$usdtPaySdkVersion")
 }
 ```
 
 **Maven:**
 
 ```xml
+<repositories>
+    <repository>
+        <id>central</id>
+        <url>https://repo.maven.apache.org/maven2</url>
+    </repository>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
+
 <dependency>
-    <groupId>network.t-0</groupId>
-    <artifactId>usdt-pay-sdk-java</artifactId>
+    <groupId>com.github.t-0-network</groupId>
+    <artifactId>usdt-pay-sdk</artifactId>
     <version>${usdtPaySdkVersion}</version>
 </dependency>
 ```

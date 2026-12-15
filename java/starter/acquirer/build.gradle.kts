@@ -6,7 +6,7 @@ plugins {
 group = "network.t-0"
 version = "0.1.0-SNAPSHOT"
 
-// The SDK comes from Maven Central at the version in `gradle.properties`;
+// The SDK comes from JitPack at the version in `gradle.properties`;
 // `-PusdtPaySdkVersion=<version>` overrides it for a one-off build. Deliberately not a
 // `+` range: an SDK bump is your decision, not a surprise.
 //
@@ -21,10 +21,12 @@ val sdkVersion = findProperty("usdtPaySdkVersion")
 
 repositories {
     mavenCentral()
+    // The t-0 SDKs are published only on JitPack, never on Maven Central.
+    maven { url = uri("https://jitpack.io") }
 }
 
 dependencies {
-    implementation("network.t-0:usdt-pay-sdk-java:$sdkVersion")
+    implementation("com.github.t-0-network:usdt-pay-sdk:$sdkVersion")
 
     // .env loading
     implementation("io.github.cdimascio:dotenv-java:3.2.0")

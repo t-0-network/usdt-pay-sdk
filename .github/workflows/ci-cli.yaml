@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd java && ./gradlew :sdk:publishToMavenLocal --no-daemon -q -Pversion=0.0.0-local -Dmaven.repo.local="${RUNNER_TEMP}/m2")
-          test -d "${RUNNER_TEMP}/m2/network/t-0/usdt-pay-sdk-java/0.0.0-local"
+          test -d "${RUNNER_TEMP}/m2/com/github/t-0-network/usdt-pay-sdk/0.0.0-local"
           printf 'allprojects { repositories { mavenLocal() } }\n' > "${RUNNER_TEMP}/mavenlocal.init.gradle"
 
       - name: Build Python SDK wheel for scaffold test

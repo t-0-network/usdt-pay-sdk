@@ -2,8 +2,6 @@ plugins {
     `java-library`
     id("build.buf") version "0.11.2"
     `maven-publish`
-    signing
-    id("com.gradleup.nmcp")
 }
 
 group = rootProject.property("group") as String
@@ -13,6 +11,8 @@ val providerSdkVersion = rootProject.property("providerSdkVersion") as String
 
 repositories {
     mavenCentral()
+    // provider-sdk is published only on JitPack, never on Maven Central.
+    maven { url = uri("https://jitpack.io") }
 }
 
 dependencies {
@@ -21,7 +21,7 @@ dependencies {
     // protobuf-java and protovalidate along as `api` dependencies, which is what the
     // generated pay stubs compile and run against. `strictly`, so a consumer's graph
     // cannot resolve a different provider-sdk under this SDK.
-    api("network.t-0:provider-sdk-java") {
+    api("com.github.t-0-network:provider-sdk") {
         version { strictly(providerSdkVersion) }
     }
 
@@ -39,7 +39,7 @@ java {
         languageVersion = JavaLanguageVersion.of(21)
     }
 
-    // Central rejects a deployment that is missing either of these.
+    // The published artifact ships its sources and javadoc alongside the jar.
     withJavadocJar()
     withSourcesJar()
 }
@@ -50,7 +50,7 @@ tasks.withType<JavaCompile> {
     // The published jar stays consumable on 17. `release` (unlike source/target
     // compatibility) checks calls against the Java 17 API too, so a 21-only method
     // fails the build here instead of at a customer's runtime. 17 is also where
-    // provider-sdk-java itself is compiled.
+    // provider-sdk itself is compiled.
     options.release = 17
 }
 
@@ -97,7 +97,7 @@ sourceSets {
 }
 
 // The stubs are machine-generated from protos we do not own; doc lint on them is
-// noise nobody can act on. The jar still has to exist for Central.
+// noise nobody can act on. The jar still has to exist.
 tasks.withType<Javadoc>().configureEach {
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
 }
@@ -105,9 +105,11 @@ tasks.withType<Javadoc>().configureEach {
 publishing {
     publications {
         create<MavenPublication>("mavenJava") {
-            // The module is called `sdk`; the artifact is not. This is the coordinate
-            // the docs and the starter's standalone mode name.
-            artifactId = "usdt-pay-sdk-java"
+            // The module is called `sdk`; the artifact is not. Published under the
+            // JitPack coordinate consumers resolve, so a local
+            // `publishToMavenLocal` lands where the starter looks for it.
+            groupId = "com.github.t-0-network"
+            artifactId = "usdt-pay-sdk"
             from(components["java"])
 
             pom {
@@ -137,16 +139,5 @@ publishing {
                 }
             }
         }
-    }
-}
-
-signing {
-    // Only CI has the key. A local `build` or `publishToMavenLocal` must not stop
-    // at "no signatory available".
-    val signingKey: String? = System.getenv("GPG_PRIVATE_KEY")
-    isRequired = signingKey != null
-    if (signingKey != null) {
-        useInMemoryPgpKeys(signingKey, "")
-        sign(publishing.publications["mavenJava"])
     }
 }

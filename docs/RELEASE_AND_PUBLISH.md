@@ -6,12 +6,13 @@ Two workflows make a release. Neither does the other's job:
   site, validates them, commits, tags `vX.Y.Z` and creates the GitHub Release. **Publishes
   nothing.**
 - **[`publish.yaml`](../.github/workflows/publish.yaml)** — fires on that tag. Builds, re-checks
-  each package's version against the tag, then publishes the npm package and the Java artifacts
-  to Maven Central.
+  each package's version against the tag, then publishes the npm and Python packages and the CLI
+  binaries. Java is not published by this workflow: JitPack builds the tagged artifact itself
+  (`jitpack.yml` at the repo root), and `verify-jitpack` waits until that build serves a POM.
 
 A complete release is `release.yaml` → tag → `publish.yaml`. **Never trigger `publish.yaml` by
-hand and never `git tag vX.Y.Z` by hand** — both registries are immutable, and there is no dry-run
-mode.
+hand and never `git tag vX.Y.Z` by hand** — the registries it publishes to are immutable, and
+there is no dry-run mode.
 
 ```
 gh workflow run release.yaml -f bump=patch --ref master
@@ -125,25 +126,25 @@ re-cut without a dependency bump.
                                              |
                    /---------------+---------+---------------------\
                   /         /      |         |       \              \
-        publish-go  publish-node-sdk  publish-java  publish-python-sdk  publish-cli
+        publish-go  publish-node-sdk  verify-jitpack  publish-python-sdk  publish-cli
 ```
 
 Nothing publishes until everything builds and the shared **`preflight`** job passes.
+`verify-jitpack` is the exception in timing only: it polls rather than publishes, so it needs
+just `preflight` + `build-java` and starts the JitPack build as soon as the Java build is green.
 
 `preflight` checks the registries' prerequisites in one place:
 
 - the repository is public (`gh api repos/$GITHUB_REPOSITORY --jq .private` = `false`, which npm
   provenance requires);
-- `vars.OSSRH_USERNAME` / `secrets.OSSRH_PASSWORD` / `secrets.GPG_PRIVATE_KEY` are all non-empty;
 - the npm package already exists on the registry — a trusted publisher can only be attached to a
   package that exists, so this is the [bootstrap](#before-the-first-release) having happened.
   Necessary, not sufficient: it cannot see whether the trusted publisher is actually configured,
   and nothing here can. A misconfigured one surfaces as a failed publish — before the upload, so
   nothing is spent.
 
-That it is *shared* is the point. Per-job preflights would let `publish-java` spend the Maven
-Central version while `publish-node` was still failing its visibility check — and a spent Central
-version cannot be un-spent. A prerequisite missing for either registry now stops both.
+That it is *shared* is the point: a prerequisite missing for one registry stops every publish at
+once, instead of being rediscovered by each job after its build.
 
 ### `publish-node-sdk`
 
@@ -182,13 +183,23 @@ Verify `SDKVersion` matches tag and starter pin in `go.mod`. Create and push the
 `go/sdk/vX.Y.Z` module tag. Rebuild sumtool layout from the tagged tree, scaffold a project,
 run `go build -mod=readonly ./...` to verify the precomputed `go.sum` is correct.
 
-### `publish-java`
+### `verify-jitpack`
 
-Version-matches-tag (including `Version.java` and `java/starter/acquirer/gradle.properties`),
-`./gradlew build --no-daemon`, `publishAggregationToCentralPortal`.
+Java is published only on JitPack. There is no publish step for it in this workflow — JitPack
+builds from the tag on demand, the first time someone requests the coordinate, using
+`jitpack.yml` at the repo root (JDK 21, then
+`cd java && ./gradlew :sdk:publishToMavenLocal --no-daemon`).
 
-JitPack needs no job at all: it builds from the tag on demand, the first time someone requests the
-coordinate.
+`verify-jitpack` job is that first request: after the version-sites check (including
+`Version.java` and `java/starter/acquirer/gradle.properties`), it polls
+`https://jitpack.io/com/github/t-0-network/usdt-pay-sdk/<version>/usdt-pay-sdk-<version>.pom`
+until JitPack returns 200, and fails the run if the tagged Java package does not build there.
+Polling it here is what triggers the build, so a tag whose Java package JitPack cannot build
+fails the release run instead of failing for the first consumer who asks for it.
+
+| Job | Coordinate | Built by |
+|---|---|---|
+| `verify-jitpack` | `com.github.t-0-network:usdt-pay-sdk` | JitPack, from the tag |
 
 ### `publish-cli`
 
@@ -204,9 +215,9 @@ version via `-ldflags "-X main.Version=${VERSION}"`. Uploads the binaries as rel
 |---|---|---|---|
 | `CI_APP_CLIENT_ID` | org variable | both workflows | already org-wide, visibility `all` |
 | `CI_APP_PRIVATE_KEY` | org secret | both workflows | already org-wide, visibility `all` |
-| `OSSRH_USERNAME` | repo variable | `publish-java` | `backend/infra` |
-| `OSSRH_PASSWORD` | repo secret | `publish-java` | `backend/infra` |
-| `GPG_PRIVATE_KEY` | repo secret | `publish-java` | `backend/infra` |
+
+Java needs no repository credentials at all: nothing is published to a registry by a workflow —
+JitPack builds the tag from the public repository, and `verify-jitpack` only polls it.
 
 No ruleset or GitHub App change is needed: the org ruleset `default-branch-protection` already
 grants the t-0-ci App `bypass_mode: always` on `refs/heads/master` for `~ALL` repos.
@@ -229,11 +240,7 @@ In this order. The preflights enforce it, but they enforce it by failing a run.
    This publishes **every remote branch**, including abandoned `feature/*` and `codex/*` ones, and
    is effectively irreversible. Not Pulumi-managed — `gh` is the only mechanism.
 
-2. ~~**Apply the infra change** that creates `OSSRH_USERNAME` / `OSSRH_PASSWORD` /
-   `GPG_PRIVATE_KEY`.~~ Done — [backend#1404](https://github.com/t-0-network/backend/pull/1404) is
-   merged and applied to the **prod** stack.
-
-3. **Bootstrap the npm package.** A trusted publisher can only be configured on a package that
+2. **Bootstrap the npm package.** A trusted publisher can only be configured on a package that
    already exists, and `@t-0/usdt-pay-sdk` must exist before the first release. Both `release.yaml`
    and `publish.yaml` refuse to run until it does, so this step gates the first release entirely.
 
@@ -266,7 +273,7 @@ In this order. The preflights enforce it, but they enforce it by failing a run.
 
    Verify one OIDC run before revoking any token-based publish rights.
 
-4. **Create the `pypi-sdk` GitHub environment** and configure a **pending** trusted publisher on
+3. **Create the `pypi-sdk` GitHub environment** and configure a **pending** trusted publisher on
    PyPI under the owning account (`stepan-romankov`):
 
    | Field | Value |
@@ -281,16 +288,7 @@ In this order. The preflights enforce it, but they enforce it by failing a run.
    bootstrap publish is needed. The `pypi-sdk` environment exists only to scope the OIDC trust —
    it needs no secrets or protection rules.
 
-5. **Check the Java signing prerequisites**, neither of which `preflight` can see. The GPG key
-   must be **passphrase-less** — `java/sdk/build.gradle.kts` passes an empty passphrase to
-   `useInMemoryPgpKeys` — and its **public half must be on a public keyserver**
-   (`keyserver.ubuntu.com` or `keys.openpgp.org`), or Central rejects the deployment at
-   validation. Both failures are clean: they happen before publication, so nothing is spent.
-
-   `OSSRH_USERNAME` / `OSSRH_PASSWORD` must be Central **Portal user tokens** for the account that
-   owns the verified `network.t-0` namespace, not legacy OSSRH credentials.
-
-6. **Dispatch `release.yaml`.** The first run ignores the `bump` input and ships the tree version.
+4. **Dispatch `release.yaml`.** The first run ignores the `bump` input and ships the tree version.
 
 ---
 
@@ -298,20 +296,22 @@ In this order. The preflights enforce it, but they enforce it by failing a run.
 
 ### Registry publication is immutable
 
-npm, Maven Central and PyPI all refuse to replace a published version. Never re-run a publish job
-blind: read which registries actually received the artifact first.
+npm and PyPI refuse to replace a published version. Never re-run a publish job blind: read which
+registries actually received the artifact first. (Java has no registry version to spend: JitPack
+builds whatever the tag points at, and `verify-jitpack` is a poll, not a publish.)
 
 What a failure costs depends on where it happened, and the two cases are not the same:
 
-- **The publish never reached the registry** — an npm auth failure, or a Central *validation*
-  failure (bad signature, unreachable keyserver, wrong credentials). Nothing was spent. Fix the
-  cause and use *Re-run failed jobs* at the **same** version.
+- **The publish never reached the registry** — an npm auth failure, for instance. Nothing was
+  spent. Fix the cause and use *Re-run failed jobs* at the **same** version.
 - **The publish landed and something after it failed.** That version is spent. If the fix needs a
-  new commit, recovery is a new patch release, decided deliberately — not a re-run.
+  new commit, recovery is a new patch release, decided deliberately — not a re-run. A JitPack
+  build failure at a tag is the same shape: the tag points at a commit JitPack cannot build, and
+  only a new commit under a new version changes that.
 
-`publish-java`, `publish-node-sdk` and `publish-python-sdk` run independently of each other — one
-side failing does not stop the others — so a partial release across registries is possible in any
-direction. All recover the same way, with *Re-run failed jobs* at the same version.
+`publish-node-sdk` and `publish-python-sdk` run independently of each other — one side failing
+does not stop the others — so a partial release across registries is possible in any direction.
+All recover the same way, with *Re-run failed jobs* at the same version.
 
 **Re-running after a partial success:** use *Re-run failed jobs*, never *Re-run all jobs* — the
 latter re-enters a publish that already succeeded and fails on the duplicate.

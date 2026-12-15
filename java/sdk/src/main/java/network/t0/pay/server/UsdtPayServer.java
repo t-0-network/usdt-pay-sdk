@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  *         .start();
  * }</pre>
  *
- * <p>This delegates to the transport in {@code provider-sdk-java}, which is signed
+ * <p>This delegates to the transport in {@code provider-sdk}, which is signed
  * gRPC and carries nothing provider-specific. The wrapper exists so a pay
  * participant never has to import a type called {@code ProviderServer} to run a
  * server that is not a provider's; it goes away once the transport ships as an

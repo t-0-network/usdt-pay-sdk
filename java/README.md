@@ -25,8 +25,8 @@ Then follow your project's README.
 
 ## SDK
 
-[`network.t-0:usdt-pay-sdk-java`](https://central.sonatype.com/artifact/network.t-0/usdt-pay-sdk-java)
-on Maven Central — see [sdk/](sdk/) for Gradle and Maven dependency snippets.
+[`com.github.t-0-network:usdt-pay-sdk`](https://jitpack.io/#t-0-network/usdt-pay-sdk)
+on JitPack — see [sdk/](sdk/) for Gradle and Maven dependency snippets.
 
 Create a client, make a call:
 
