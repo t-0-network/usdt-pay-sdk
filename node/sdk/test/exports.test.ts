@@ -1,35 +1,43 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
+import type { DescEnum, DescExtension, DescMessage, DescService } from "@bufbuild/protobuf";
+import { payRegistry } from "../src/registry.js";
 
-import * as common from "../src/gen/tzero/v1/pay/common_pb.js";
-import * as issuer from "../src/gen/tzero/v1/pay/issuer/issuer_pb.js";
-import * as acquirer from "../src/gen/tzero/v1/pay/acquirer/acquirer_pb.js";
-import * as lp from "../src/gen/tzero/v1/pay/lp/lp_pb.js";
+type Desc = DescEnum | DescExtension | DescMessage | DescService;
+const KINDS: ReadonlySet<unknown> = new Set<Desc["kind"]>(["enum", "extension", "message", "service"]);
 
-// index.ts re-exports these four generated modules with `export *`. The proto
-// packages are separate (tzero.v1.pay, .issuer, .acquirer, .lp), and ES module
-// semantics EXCLUDE an ambiguous name from `export *` silently instead of
-// erroring — a message added to two packages under the same name would simply
-// disappear from the public API. This test makes that loud.
-//
-// Every generated message ships a runtime `<Name>Schema` const alongside its
-// type-only export, and services/enums/file descriptors are consts too, so
-// checking runtime keys covers type collisions as well.
-test("generated modules re-exported from index.ts have disjoint export names", () => {
-  const modules: Record<string, object> = { common, issuer, acquirer, lp };
-  const seen = new Map<string, string>();
-  for (const [moduleName, mod] of Object.entries(modules)) {
-    for (const key of Object.keys(mod)) {
-      const prev = seen.get(key);
-      assert.equal(
-        prev,
-        undefined,
-        `export "${key}" exists in both ${prev} and ${moduleName}; ` +
-          `\`export *\` in index.ts would silently drop it — re-export it explicitly`,
-      );
-      seen.set(key, moduleName);
-    }
-  }
+// index.ts, crypto.ts and registry.ts list the generated files by hand. The files on disk are
+// the list to compare with, so a new proto file that nobody added fails the two tests below.
+// buf/ is not part of the pay contract.
+async function generatedExports(): Promise<[name: string, value: any][]> {
+  const gen = new URL("../src/gen/", import.meta.url);
+  const files = readdirSync(gen, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith("_pb.ts") && !file.startsWith("buf"));
+  const modules = await Promise.all(files.map((file) => import(new URL(file, gen).href)));
+  const found = modules.flatMap((module) => Object.entries(module));
+  assert.ok(found.some(([name]) => name === "DecimalSchema"), "the generated code was not found");
+  return found;
+}
+
+// `export *` drops a name that two modules export instead of failing, so two generated files
+// that share a name fail this test too: re-export that name explicitly. An enum has two exports,
+// its descriptor and the object with its values, and both are checked.
+test("the root exports every generated service, message and enum", async () => {
+  const root: Record<string, unknown> = await import("../src/index.js");
+  const missing = (await generatedExports())
+    .filter(([name, value]) => value.kind !== "extension" && value.kind !== "file" && root[name] !== value)
+    .map(([name]) => name);
+  assert.deepEqual(missing, [], "src/index.ts does not export these");
+});
+
+// Without an extension in the registry, protovalidate cannot resolve the rule or option it defines.
+test("payRegistry has every generated service, message, enum and extension", async () => {
+  const missing = (await generatedExports())
+    .flatMap(([, value]): Desc[] => (KINDS.has(value.kind) ? [value] : []))
+    .filter((desc) => payRegistry.get(desc.typeName) !== desc)
+    .map((desc) => desc.typeName);
+  assert.deepEqual(missing, [], "src/registry.ts does not list the files of these");
 });
 
 // Names a project needs from provider-sdk or @connectrpc/connect are re-exported, so

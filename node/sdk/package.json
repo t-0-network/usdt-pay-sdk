@@ -42,8 +42,8 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
-    "@connectrpc/connect": "2.3.0",
-    "@t-0/provider-sdk": "1.4.2"
+    "@connectrpc/connect": "2.4.1",
+    "@t-0/provider-sdk": "1.6.0"
   },
   "devDependencies": {
     "@noble/curves": "^2.4.0",

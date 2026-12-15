@@ -11,23 +11,24 @@ import logging
 from connectrpc.request import RequestContext
 from t0_usdt_pay_sdk.api.tzero.v1.pay import common_pb2
 from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer import acquirer_pb2
+from t0_usdt_pay_sdk.api.tzero.v1.pay.acquirer.acquirer_connect import AcquirerCallbackService
 
 from acquirer.internal.decimals import decimal_to_string
 
 logger = logging.getLogger(__name__)
 
 
-class AcquirerCallbacks:
+class AcquirerCallbacks(AcquirerCallbackService):
     async def payment_authorized(
         self,
         request: acquirer_pb2.PaymentAuthorizedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentAuthorizedRequest, acquirer_pb2.PaymentAuthorizedResponse],
     ) -> acquirer_pb2.PaymentAuthorizedResponse:
         logger.info(
             "PaymentAuthorized: intent=%d ref=%s amount=%s USDt",
             request.payment_intent_id,
             request.payment_ref,
-            decimal_to_string(request.settlement_amount) if request.HasField("settlement_amount") else "?",
+            decimal_to_string(request.settlement_amount),
         )
         # TODO: record this event idempotently under payment_intent_id, then
         #   notify the merchant / POS that the payment is approved.
@@ -36,7 +37,7 @@ class AcquirerCallbacks:
     async def settlement_initiated(
         self,
         request: acquirer_pb2.SettlementInitiatedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.SettlementInitiatedRequest, acquirer_pb2.SettlementInitiatedResponse],
     ) -> acquirer_pb2.SettlementInitiatedResponse:
         logger.info(
             "SettlementInitiated: fiat_settlement=%d lp=%d ref=%s intents=%s",
@@ -53,13 +54,13 @@ class AcquirerCallbacks:
     async def settlement_completed(
         self,
         request: acquirer_pb2.SettlementCompletedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.SettlementCompletedRequest, acquirer_pb2.SettlementCompletedResponse],
     ) -> acquirer_pb2.SettlementCompletedResponse:
         logger.info(
             "SettlementCompleted: settlement=%d intents=%s amount=%s USDt",
             request.settlement_id,
             list(request.settled_payment_intent_ids),
-            decimal_to_string(request.settlement_amount) if request.HasField("settlement_amount") else "?",
+            decimal_to_string(request.settlement_amount),
         )
         # TODO: record idempotently under settlement_id. Mark the listed intents
         #   as SETTLED — this is terminal in USDt settlement mode.
@@ -68,7 +69,7 @@ class AcquirerCallbacks:
     async def payment_expired(
         self,
         request: acquirer_pb2.PaymentExpiredRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentExpiredRequest, acquirer_pb2.PaymentExpiredResponse],
     ) -> acquirer_pb2.PaymentExpiredResponse:
         logger.info("PaymentExpired: intent=%d ref=%s", request.payment_intent_id, request.payment_ref)
         # TODO: record idempotently under payment_intent_id. Clear the pending
@@ -78,14 +79,14 @@ class AcquirerCallbacks:
     async def payment_failed(
         self,
         request: acquirer_pb2.PaymentFailedRequest,
-        ctx: RequestContext,  # type: ignore[type-arg]
+        ctx: RequestContext[acquirer_pb2.PaymentFailedRequest, acquirer_pb2.PaymentFailedResponse],
     ) -> acquirer_pb2.PaymentFailedResponse:
         logger.info(
             "PaymentFailed: intent=%d ref=%s disposition=%s reason=%s",
             request.payment_intent_id,
             request.payment_ref,
-            common_pb2.FundsDisposition.Name(request.disposition) if request.disposition else "UNKNOWN",
-            common_pb2.PaymentFailureReason.Name(request.reason) if request.reason else "UNKNOWN",
+            common_pb2.FundsDisposition.Name(request.disposition),
+            common_pb2.PaymentFailureReason.Name(request.reason),
         )
         # TODO: record idempotently under payment_intent_id. Close the pending
         #   order and tell the customer the outcome. request.reason says why

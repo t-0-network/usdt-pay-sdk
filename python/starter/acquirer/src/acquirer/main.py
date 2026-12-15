@@ -6,8 +6,10 @@ Work through the numbered TODOs in order; the README explains each phase.
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
 import signal
+import socket
 import sys
 from uuid import uuid4
 
@@ -92,19 +94,20 @@ async def run_demo_sale(t0: AcquirerServiceClient) -> None:
         logger.warning("CreatePaymentIntent rejected: %s", intent.reason)
 
 
-async def serve(server: uvicorn.Server) -> None:
-    """``server.serve()``, with a failed bind raised as its ``OSError``.
+def listen(port: int) -> list[socket.socket]:
+    """Listen on all interfaces, IPv4 and IPv6 (where the host has it).
 
-    uvicorn logs a failed bind and calls ``sys.exit()`` inside its ``except OSError``, so the
-    ``SystemExit`` carries the ``OSError`` as its context. Left alone, the ``SystemExit`` would
-    end the process with uvicorn's exit code before ``main()`` could report the failure.
+    One socket for each: a socket for both shows an IPv4 proxy as ::ffff:127.0.0.1, which
+    uvicorn's forwarded_allow_ips does not match, so X-Forwarded-* would be ignored.
     """
+    ipv4 = socket.create_server(("", port))
     try:
-        await server.serve()
-    except SystemExit as e:
-        if isinstance(e.__context__, Exception):
-            raise e.__context__ from None
-        raise RuntimeError(f"the callback server exited with status {e.code}") from None
+        return [ipv4, socket.create_server(("", port), family=socket.AF_INET6)]
+    except OSError as e:
+        if e.errno in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):  # no IPv6 on this host
+            return [ipv4]
+        ipv4.close()
+        raise
 
 
 def stop(server: uvicorn.Server) -> None:
@@ -139,10 +142,9 @@ async def main() -> None:
             raise
         raise ConfigurationError(str(e), NETWORK_PUBLIC_KEY_HELP) from None
 
-    # Run ASGI server. host="" listens on all interfaces, IPv4 and IPv6 (where the host has it).
-    # A shutdown waits up to 15 s for calls in flight.
-    server_config = uvicorn.Config(app, host="", port=config.port, log_level="info", timeout_graceful_shutdown=15)
-    server = uvicorn.Server(server_config)
+    # Run ASGI server. A shutdown waits up to 15 s for calls in flight.
+    server = uvicorn.Server(uvicorn.Config(app, log_level="info", timeout_graceful_shutdown=15))
+    listeners = listen(config.port)
 
     # uvicorn re-raises SIGINT / SIGTERM once serve() returns, to whatever handler was
     # installed before it started. Installing this one first makes that re-raise land
@@ -151,12 +153,7 @@ async def main() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop, server)
 
-    serving = asyncio.create_task(serve(server))
-    while not server.started:
-        if serving.done():
-            await serving  # raises why the server could not start
-            return
-        await asyncio.sleep(0.05)
+    serving = asyncio.create_task(server.serve(sockets=listeners))
     logger.info("Callback server listening on port %d", config.port)
 
     # ──────────────────────────────────────────────────────────────────

@@ -51,6 +51,10 @@ Mount one service per role edge you implement —
 `IssuerCallbackServiceGrpc.IssuerCallbackServiceImplBase`,
 `LpCallbackServiceGrpc.LpCallbackServiceImplBase`.
 
+The server validates every request before it calls your handler. A request that breaks
+a rule of the contract is refused with `INVALID_ARGUMENT` and
+`request validation failed: <field path>: <message>`.
+
 Every response is validated against the contract's `buf.validate` constraints on
 the way out. To check a response inside the handler first, for instance to answer
 with the `failure` arm instead of an opaque `INTERNAL`, call provider-sdk's
@@ -61,7 +65,7 @@ observer.onNext(Validate.check(response));
 ```
 
 An invalid response throws `ResponseValidationException`, which the server turns
-into `INTERNAL` "response validation failed: <field path>: <message>". The
+into `INTERNAL` `response validation failed: <field path>: <message>`. The
 contract's custom rules (`valid_address`, `valid_tx_hash`) resolve with no setup.
 
 The public key t-0 knows you by is `Signer.publicKeyFromPrivateKey(privateKey)`.

@@ -350,9 +350,10 @@ Each starter carries its own `Dockerfile` and `.dockerignore`, written for a sta
 rewriting. `TestStarters_HaveDockerfiles` in `starters_test.go` verifies that every starter has
 both, and the scaffolded output is checked in `TestRun_InstantiatesEveryStarter`.
 
-Inside Docker the SDK comes from a registry (Maven Central / npm), not from the workspace, because
-the Gradle `isSubproject` check and the Node `package.json` both resolve to the published SDK when
-the project name is not the monorepo's.
+Inside Docker the SDK comes from a registry (Maven Central / npm), not from the workspace: every
+starter depends on the published SDK. Only the builds in the tree replace it with the SDK next to it,
+and they do so outside the starter: `java/build.gradle.kts` substitutes the `:sdk` project, and the
+npm and uv workspaces resolve the SDK to their own member.
 
 ## Maintainers — working on a starter in the tree
 
@@ -372,7 +373,7 @@ cp .env.example .env      # then set PROVIDER_PRIVATE_KEY — NETWORK_PUBLIC_KEY
 ### Java — `java/starter/acquirer/`
 
 ```bash
-# Build from the java/ root — the starter compiles against the local :sdk project.
+# Build from the java/ root, whose build.gradle.kts replaces the published SDK with :sdk.
 (cd ../.. && ./gradlew :starter:acquirer:installDist)
 
 # Run from here: .env is read from the working directory.

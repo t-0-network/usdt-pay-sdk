@@ -9,8 +9,8 @@ export * from "./crypto.js";
 // The pay contract is split across four proto packages (common, issuer, acquirer,
 // lp), so identical message names in two packages COULD collide here — and ES
 // module semantics silently drop an ambiguous `export *` name instead of erroring.
-// The names are disjoint today; `test/exports.test.ts` fails the build if a future
-// sync introduces a collision that would silently vanish from this barrel.
+// The names are disjoint today; `test/exports.test.ts` fails if a future sync adds a
+// collision, or a file that is not listed here.
 export * from "./gen/tzero/v1/pay/common_pb.js";
 export * from "./gen/tzero/v1/pay/issuer/issuer_pb.js";
 export * from "./gen/tzero/v1/pay/acquirer/acquirer_pb.js";

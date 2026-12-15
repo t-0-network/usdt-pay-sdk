@@ -17,6 +17,7 @@ import io.grpc.stub.StreamObserver;
 import network.t0.pay.client.UsdtPayClient;
 import network.t0.pay.proto.tzero.v1.pay.Blockchain;
 import network.t0.pay.proto.tzero.v1.pay.Decimal;
+import network.t0.pay.proto.tzero.v1.pay.UsdtOnChainPayment;
 import network.t0.pay.proto.tzero.v1.pay.acquirer.AcquirerCallbackServiceGrpc;
 import network.t0.pay.proto.tzero.v1.pay.acquirer.PaymentAuthorizedRequest;
 import network.t0.pay.proto.tzero.v1.pay.acquirer.PaymentAuthorizedResponse;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
@@ -138,17 +140,48 @@ class UsdtPayServerTest {
                      Signer.fromHex(NETWORK_PRIVATE_KEY),
                      AcquirerCallbackServiceGrpc::newBlockingStub)) {
 
-            assertNotNull(t0.stub().paymentAuthorized(PaymentAuthorizedRequest.getDefaultInstance()));
+            assertNotNull(t0.stub().paymentAuthorized(authorized("0x" + "ab".repeat(32))));
         }
     }
 
     // The pay contract's custom rules (valid_address, valid_tx_hash) live in this SDK's
     // generated code, not in provider-sdk's. These tests make one fire through the server,
-    // through a handler that checks its own response, and through Validate.check, so a rule
+    // for a request and for a response, through a handler that checks its own response, and through Validate.check, so a rule
     // that could not be resolved would show up here as a different error.
 
     private static final String BAD_RESPONSE_MESSAGE =
             "response validation failed: success.deposit_options[0].deposit_address: must be 34-42 characters";
+
+    private static final String BAD_REQUEST_MESSAGE =
+            "request validation failed: usdt_on_chain.on_chain_tx_hash: "
+                    + "must be 64 hex characters, optionally 0x-prefixed";
+
+    @Test
+    void serverRefusesRequestThatBreaksCustomRuleBeforeTheHandlerRuns() throws Exception {
+        var calls = new AtomicInteger();
+        try (UsdtPayServer server = UsdtPayServer.create(0, NETWORK_PUBLIC_KEY)
+                .withService(new AcquirerCallbackServiceGrpc.AcquirerCallbackServiceImplBase() {
+                    @Override
+                    public void paymentAuthorized(PaymentAuthorizedRequest request,
+                                                  StreamObserver<PaymentAuthorizedResponse> observer) {
+                        calls.incrementAndGet();
+                        observer.onNext(PaymentAuthorizedResponse.getDefaultInstance());
+                        observer.onCompleted();
+                    }
+                })
+                .start();
+             var t0 = UsdtPayClient.create(
+                     "http://localhost:" + server.getPort(),
+                     Signer.fromHex(NETWORK_PRIVATE_KEY),
+                     AcquirerCallbackServiceGrpc::newBlockingStub)) {
+
+            StatusRuntimeException thrown = assertThrows(StatusRuntimeException.class,
+                    () -> t0.stub().paymentAuthorized(authorized("0xabc")));
+            assertEquals(Status.Code.INVALID_ARGUMENT, thrown.getStatus().getCode());
+            assertEquals(BAD_REQUEST_MESSAGE, thrown.getStatus().getDescription());
+            assertEquals(0, calls.get());
+        }
+    }
 
     @Test
     void serverRefusesResponseThatBreaksCustomRule() throws Exception {
@@ -191,6 +224,22 @@ class UsdtPayServerTest {
             assertEquals(Status.Code.INTERNAL, thrown.getStatus().getCode());
             assertEquals(BAD_RESPONSE_MESSAGE, thrown.getStatus().getDescription());
         }
+    }
+
+    /** A valid request, unless {@code txHash} is not a transaction hash. */
+    private static PaymentAuthorizedRequest authorized(String txHash) {
+        Timestamp now = Timestamp.newBuilder().setSeconds(Instant.now().getEpochSecond()).build();
+        return PaymentAuthorizedRequest.newBuilder()
+                .setPaymentIntentId(1)
+                .setPaymentRef("order-1")
+                .setUsdtOnChain(UsdtOnChainPayment.newBuilder()
+                        .setChain(Blockchain.BLOCKCHAIN_ETH)
+                        .setOnChainTxHash(txHash)
+                        .setSenderAddress("0x" + "aa".repeat(20)))
+                .setApprovedAt(now)
+                .setSettlementAmount(Decimal.newBuilder().setUnscaled(1000).setExponent(-2))
+                .setReceivedAt(now)
+                .build();
     }
 
     /** Breaks exactly one rule: deposit_address is too short. */
