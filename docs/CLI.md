@@ -245,7 +245,7 @@ src/main/java/network/t0/pay/acquirer/   src/main/resources/   src/test/java/
 | `--lang` / `--role` | Source in this repo | What it is | Entry files | Run | Test |
 |---|---|---|---|---|---|
 | `go` / `acquirer` | `go/starter/acquirer/` | Acquirer callback server and client: prices the sale, opens the intent, learns when it settles. Go 1.27, SDK `github.com/t-0-network/usdt-pay-sdk/go/sdk` | `go.mod`, `cmd/main.go` | `go run ./cmd` | `go test ./...` |
-| `java` / `acquirer` | `java/starter/acquirer/` | Acquirer callback server and client: prices the sale, opens the intent, learns when it settles. Gradle, Java 21 toolchain, SDK `network.t-0:usdt-pay-sdk-java` from Maven Central, pinned by `usdtPaySdkVersion` in `gradle.properties` | `build.gradle.kts`, `settings.gradle.kts`, `gradlew`, `src/main/java/network/t0/pay/acquirer/Main.java` | `./gradlew run` | `./gradlew test` |
+| `java` / `acquirer` | `java/starter/acquirer/` | Acquirer callback server and client: prices the sale, opens the intent, learns when it settles. Gradle, Java 21 toolchain, SDK `com.github.t-0-network:usdt-pay-sdk` from JitPack, pinned by `usdtPaySdkVersion` in `gradle.properties` | `build.gradle.kts`, `settings.gradle.kts`, `gradlew`, `src/main/java/network/t0/pay/acquirer/Main.java` | `./gradlew run` | `./gradlew test` |
 | `node` / `issuer` | `node/starter/issuer/` | Issuer callback server and client: reserves deposit addresses, reports the customer's USDt, settles on-chain. npm, Node 22.12+, SDK `@t-0/usdt-pay-sdk` from the npm registry | `package.json`, `tsconfig.json`, `src/index.ts` | `npm install && npm run dev` | `npm test` |
 | `node` / `lp` | `node/starter/lp/` | LP callback server and client: publishes standing quotes, accepts executions, reports fiat settlements. npm, Node 22.12+, SDK `@t-0/usdt-pay-sdk` from the npm registry | `package.json`, `tsconfig.json`, `src/index.ts` | `npm install && npm run dev` | `npm test` |
 | `python` / `acquirer` | `python/starter/acquirer/` | Acquirer callback server and client: prices the sale, opens the intent, learns when it settles. uv, Python 3.13, SDK `t0-usdt-pay-sdk` from PyPI | `pyproject.toml`, `src/acquirer/main.py` | `uv sync && uv run python -m acquirer.main` | `uv run pytest` |
@@ -350,7 +350,7 @@ Each starter carries its own `Dockerfile` and `.dockerignore`, written for a sta
 rewriting. `TestStarters_HaveDockerfiles` in `starters_test.go` verifies that every starter has
 both, and the scaffolded output is checked in `TestRun_InstantiatesEveryStarter`.
 
-Inside Docker the SDK comes from a registry (Maven Central / npm), not from the workspace: every
+Inside Docker the SDK comes from a registry (JitPack / npm), not from the workspace: every
 starter depends on the published SDK. Only the builds in the tree replace it with the SDK next to it,
 and they do so outside the starter: `java/build.gradle.kts` substitutes the `:sdk` project, and the
 npm and uv workspaces resolve the SDK to their own member.

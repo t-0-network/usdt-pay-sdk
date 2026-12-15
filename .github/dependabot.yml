@@ -72,8 +72,8 @@ updates:
     cooldown:
       default-days: 3
     ignore:
-      - dependency-name: "network.t-0:provider-sdk-java"           # gradle.properties, bump deliberately
-      - dependency-name: "network.t-0:usdt-pay-sdk-java"           # starter, release-owned
+      - dependency-name: "com.github.t-0-network:provider-sdk"     # gradle.properties, bump deliberately
+      - dependency-name: "com.github.t-0-network:usdt-pay-sdk"     # starter, release-owned
       - dependency-name: "io.grpc:*"                               # moves with provider-sdk's gRPC
 
   - package-ecosystem: "gomod"

@@ -8,16 +8,15 @@ on:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
 
-# npm through OIDC, Java through Maven Central credentials, CLI through the App token.
+# npm through OIDC, Java verified on JitPack (JitPack builds the tag itself; no
+# registry credentials), CLI through the App token.
 # Only publish-cli needs contents: write (for release asset upload); the others are read-only.
 permissions:
   contents: read
 
 jobs:
-  # Every publish job needs this one, so a missing prerequisite for *either* registry
-  # stops *both*. Per-job preflights would not: publish-java would happily spend the
-  # Maven Central version while publish-node was still failing its repo-visibility
-  # check, and Central cannot be un-spent.
+  # Every publish job needs this one, so a missing prerequisite stops every publish
+  # at once instead of being rediscovered by each job after its build.
   preflight:
     name: Preflight
     runs-on: ubuntu-latest
@@ -35,26 +34,10 @@ jobs:
           }
           echo "${GITHUB_REPOSITORY} is public"
 
-      # Secrets cannot be read in `if:`, so this is a run step. Values are only tested
-      # for emptiness, never echoed.
-      - name: Maven Central credentials must be present
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ vars.OSSRH_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-        run: |
-          ERRORS=0
-          [ -n "$MAVEN_CENTRAL_USERNAME" ] || { echo "::error::vars.OSSRH_USERNAME is empty"; ERRORS=$((ERRORS + 1)); }
-          [ -n "$MAVEN_CENTRAL_PASSWORD" ] || { echo "::error::secrets.OSSRH_PASSWORD is empty"; ERRORS=$((ERRORS + 1)); }
-          [ -n "$GPG_PRIVATE_KEY" ]        || { echo "::error::secrets.GPG_PRIVATE_KEY is empty"; ERRORS=$((ERRORS + 1)); }
-          [ "$ERRORS" -eq 0 ] || exit 1
-          echo "Maven Central credentials present"
-
       # A trusted publisher can only be attached to a package that already exists on
       # the registry, so the first version has to be published by hand. Until that
-      # bootstrap has happened this job cannot authenticate at all — and without this
-      # check the failure lands *after* publish-java has spent the version on Maven
-      # Central, which is permanent. See docs/RELEASE_AND_PUBLISH.md.
+      # bootstrap has happened this job cannot authenticate at all. See
+      # docs/RELEASE_AND_PUBLISH.md.
       - name: npm package must already exist
         run: |
           ERRORS=0
@@ -314,9 +297,13 @@ jobs:
         working-directory: node/sdk
         run: npm publish --provenance --access public
 
-  publish-java:
-    name: Publish Java
-    needs: [preflight, build-java, build-node, build-python, build-go, build-cli]
+  # Java is not published by this workflow: JitPack builds the tag itself
+  # (jitpack.yml at the repo root) the first time the coordinate is requested.
+  # This job makes that request, waits for the build, and fails the run if the
+  # tagged Java package does not build on JitPack.
+  verify-jitpack:
+    name: Verify JitPack
+    needs: [preflight, build-java]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -324,21 +311,10 @@ jobs:
         with:
           show-progress: false
 
-      - name: Setup Java
-        uses: actions/setup-java@v6
-        with:
-          java-version: "21"
-          distribution: "temurin"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-
       - name: Get version from tag
         id: version
         run: echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
 
-      # Central will not let you replace a version, so a tag that disagrees with
-      # the version sites has to fail here rather than half-way through the upload.
       - name: Verify version matches tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -353,17 +329,27 @@ jobs:
           [ "$ERRORS" -eq 0 ] || exit 1
           echo "Java version sites match tag v$VERSION"
 
-      - name: Build
-        working-directory: java
-        run: ./gradlew build --no-daemon
-
-      - name: Publish to Maven Central
-        working-directory: java
-        run: ./gradlew publishAggregationToCentralPortal --no-daemon
+      - name: Wait for JitPack availability
         env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          MAVEN_CENTRAL_USERNAME: ${{ vars.OSSRH_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "Checking JitPack for version: $VERSION"
+          MAX_ATTEMPTS=30
+          DELAY=20
+          URL="https://jitpack.io/com/github/t-0-network/usdt-pay-sdk/${VERSION}/usdt-pay-sdk-${VERSION}.pom"
+          for i in $(seq 1 $MAX_ATTEMPTS); do
+            echo "Attempt $i/$MAX_ATTEMPTS - checking $URL"
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "JitPack artifact verified!"
+              exit 0
+            fi
+            echo "Not available yet (HTTP $HTTP_CODE), waiting ${DELAY}s..."
+            sleep $DELAY
+          done
+          echo "Timeout waiting for JitPack"
+          echo "Check: https://jitpack.io/#t-0-network/usdt-pay-sdk/${VERSION}"
+          exit 1
 
   publish-python-sdk:
     name: Publish Python SDK
