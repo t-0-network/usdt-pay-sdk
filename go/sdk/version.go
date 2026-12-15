@@ -1,3 +1,3 @@
 package usdtpay
 
-const SDKVersion = "0.5.0"
+const SDKVersion = "0.5.1"
