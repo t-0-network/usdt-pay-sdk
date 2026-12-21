@@ -29,10 +29,10 @@ dependencies {
     implementation("com.github.t-0-network:usdt-pay-sdk:$sdkVersion")
 
     // .env loading
-    implementation("io.github.cdimascio:dotenv-java:3.2.0")
+    implementation("io.github.cdimascio:dotenv-java:3.3.0")
 
     // Logging
-    implementation("ch.qos.logback:logback-classic:1.6.8")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
 
     // grpc-java logs through java.util.logging, which logback cannot intercept on its
     // own — without this bridge its records ignore logback.xml and print in raw JUL
