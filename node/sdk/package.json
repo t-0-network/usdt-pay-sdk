@@ -46,10 +46,10 @@
     "@t-0/provider-sdk": "1.6.0"
   },
   "devDependencies": {
-    "@noble/curves": "^2.4.0",
+    "@noble/curves": "^2.5.1",
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "buf:generate": "buf generate",
